@@ -7,9 +7,4 @@ export const reportsApi = {
     }),
   myReports: (page, signal) =>
     request(`/my-reports?page=${page}`, { signal }),
-  reportAutomatic: (id, reason, description) =>
-    request(`/my-reports/automatic/${encodeURIComponent(id)}`, {
-      method: "POST",
-      body: json({ reason, description }),
-    }),
 };

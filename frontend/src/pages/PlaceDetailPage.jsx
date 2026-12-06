@@ -22,8 +22,6 @@ import { Pagination } from "../shared/ui/Pagination";
 import { SaveButton } from "../features/places/RestaurantCard";
 import { ReviewForm } from "../features/reviews/ReviewForm";
 import { ReviewCard } from "../features/reviews/ReviewCard";
-import { AutomaticReviewCard } from "../features/reviews/AutomaticReviewCard";
-import { automaticReviews } from "../features/reviews/automaticReviews";
 import { money, priceRange, safeExternalUrl, safeReturnTo } from "../shared/format";
 
 export function PlaceDetailPage() {
@@ -104,7 +102,6 @@ export function PlaceDetailPage() {
     place.latitude != null && place.longitude != null
       ? `${place.latitude},${place.longitude}`
       : place.address;
-  const automaticEntries = automaticReviews(place);
   const userReviewCount = reviews.data?.totalCount ?? place.reviewCount;
   const mapLink = safeExternalUrl(place.googleMapsUrl);
   const sourceUrl = safeExternalUrl(place.sourceUrl);
@@ -140,7 +137,7 @@ export function PlaceDetailPage() {
                 : "Chưa có điểm từ người dùng"}
             </strong>
             <a href="#reviews">
-              {userReviewCount + automaticEntries.length} đánh giá cộng đồng · {automaticEntries.length} tự động
+              {userReviewCount} đánh giá cộng đồng
             </a>
           </div>
           <p>
@@ -239,9 +236,6 @@ export function PlaceDetailPage() {
                   <p className="place-review-note">Quán chưa có bài đánh giá do người dùng đăng.</p>
                 )
               )}
-              {(place.isDemo || page === 1) && automaticEntries.map((review) => (
-                <AutomaticReviewCard key={review.id} review={review} place={place} />
-              ))}
             </div>
             {!place.isDemo && reviews.data && (
               <Pagination page={page} totalPages={reviews.data.totalPages} onChange={changePage} />

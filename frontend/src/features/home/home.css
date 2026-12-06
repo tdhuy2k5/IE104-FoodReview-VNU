@@ -32,6 +32,9 @@
   gap: 72px;
   align-items: center;
 }
+.hp-hero-copy {
+  min-width: 0;
+}
 .hp-hero-copy h1 {
   font-family: var(--font-serif);
   font-weight: 400;
@@ -852,6 +855,9 @@
   gap: 160px;
   align-items: center;
 }
+.hp-assistant-inner > * {
+  min-width: 0;
+}
 .hp-assistant .hp-eyebrow {
   color: var(--sand);
 }
@@ -1023,7 +1029,7 @@
     padding-block: 48px 40px;
   }
   .hp-hero-inner {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 36px;
   }
   .hp-hero-media {
@@ -1046,8 +1052,12 @@
     font-size: 20px;
   }
   .hp-assistant-inner {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 36px;
+  }
+  .hp-ap-q,
+  .hp-ap-a {
+    width: auto;
   }
   .hp-footer-top {
     flex-direction: column;

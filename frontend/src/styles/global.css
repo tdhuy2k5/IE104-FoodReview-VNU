@@ -1619,17 +1619,6 @@ input[type="radio"] {
   font: 600 20px var(--font-serif);
   margin-bottom: 14px;
 }
-.automatic-review-label {
-  display: inline-block;
-  margin-top: 4px;
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: #f0ead2;
-  color: #723d46;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.4;
-}
 .review-header {
   display: flex;
   align-items: center;

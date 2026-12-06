@@ -242,16 +242,16 @@ test("place criteria exclude non-matching restaurants and apply only on submit",
   await expect(page.locator(".places-heading").getByRole("button", { name: "Bộ lọc" })).toBeVisible();
 });
 
-test("community criterion includes disclosed automatic examples and accepts legacy links", async ({ page }) => {
+test("community criterion lists places and accepts legacy links", async ({ page }) => {
   const { places } = await fixtures(page);
   places.slice(1).forEach((place) => { place.reviewCount = 0; place.averageRating = 0; });
 
-  await page.goto("/?sort=community_reviews");
+  await page.goto("/dia-diem?sort=community_reviews");
   const result = page.locator("#places-results");
   const exampleOnly = result.locator(".restaurant-card").filter({
     has: page.getByRole("heading", { name: "Góc ngon kiểm thử 2", exact: true }),
   });
-  await expect(exampleOnly.locator(".card-rating")).toHaveText(/[23] đánh giá · [23] tự động/);
+  await expect(exampleOnly.locator(".card-rating")).toHaveText(/0 đánh giá/);
   await result.getByRole("button", { name: "Trang 2", exact: true }).click();
   await expect(result.getByRole("heading", { name: "Góc ngon kiểm thử 7", exact: true })).toBeVisible();
 
@@ -267,7 +267,7 @@ test("community criterion includes disclosed automatic examples and accepts lega
   await expect(result.getByRole("navigation", { name: "Phân trang" })).toBeVisible();
 });
 
-test("featured reviews show published high ratings and labeled automatic reviews", async ({ page }) => {
+test("home featured book shows published high ratings and hides pending or low ratings", async ({ page }) => {
   await fixtures(page);
   const reviewFields = {
     placeId: 1,
@@ -288,54 +288,28 @@ test("featured reviews show published high ratings and labeled automatic reviews
     } }),
   }));
   await page.goto("/");
-  const featured = page.locator(".featured-reviews");
-  await expect(featured.getByText("Published featured experience")).toBeVisible();
-  await expect(featured.locator("article")).toHaveCount(3);
-  const automatic = featured.getByRole("article").filter({
-    hasText: "Đánh giá tự động · Hư cấu",
-  });
-  await expect(automatic).toHaveCount(2);
-  await expect(automatic.first().locator(".featured-review-rating")).toHaveText(/[45]\/5/);
-  await expect(featured.getByText("Pending review must stay hidden")).toHaveCount(0);
-  await expect(featured.getByText("Low rating must stay hidden")).toHaveCount(0);
-  expect(await featured.evaluate(el =>
-    el.previousElementSibling?.classList.contains("hero") && el.nextElementSibling?.id === "places-results",
-  )).toBe(true);
-  await expect(page.locator(".community-preview")).toHaveCount(0);
-  for (const width of [390, 768, 1440]) {
-    await page.setViewportSize({ width, height: 1000 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await featured.screenshot({ path: `test-results/featured-reviews-${width}.png` });
-  }
-  await featured.locator(".featured-review-place").first().click();
+  const book = page.locator(".hp-book-section");
+  await expect(book.getByText("Published featured experience")).toBeVisible();
+  await expect(book.locator(".hp-book-bars button")).toHaveCount(1);
+  await expect(book.getByText("Đánh giá tự động · Hư cấu")).toHaveCount(0);
+  await expect(book.getByText("Pending review must stay hidden")).toHaveCount(0);
+  await expect(book.getByText("Low rating must stay hidden")).toHaveCount(0);
+  await book.locator(".hp-book-cta").click();
   await expect(page).toHaveURL(/\/quan\/quan-1$/);
-  await page.goto("/dia-diem");
-  await expect(featured).toHaveCount(0);
-  await page.goto("/");
-  const automaticLink = automatic.first().locator(".featured-review-place");
-  const destination = await automaticLink.getAttribute("href");
-  await automatic.first().getByRole("button", { name: /^Đọc tiếp đánh giá/ }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Đánh giá tự động · Hư cấu")).toBeVisible();
-  const featuredText = await dialog.locator(".featured-review-full-content").innerText();
-  await expect(dialog.getByRole("link", { name: "Đăng nhập để báo cáo" })).toBeVisible();
-  await dialog.getByRole("link", { name: "Xem quán và đánh giá" }).click();
-  await expect(page).toHaveURL(new URL(destination, page.url()).toString());
-  await expect(page.locator("#reviews .automatic-review-card").getByText(featuredText, { exact: true })).toBeVisible();
 });
 
-test("featured reviews retain automatic entries when community reviews fail or are empty", async ({ page }) => {
+test("home featured book hides when community reviews fail or are empty", async ({ page }) => {
   await fixtures(page);
   await page.route("**/api/reviews/place/*?*", route => route.fulfill({ status: 503, body: "Unavailable" }));
   await page.goto("/");
-  const featured = page.locator(".featured-reviews");
-  await expect(featured.getByRole("status")).toBeVisible();
-  await expect(featured.getByText("Đánh giá tự động · Hư cấu")).toHaveCount(3);
+  await expect(page.locator(".hp-hero")).toBeVisible();
+  await expect(page.locator(".hp-book-section")).toHaveCount(0);
+  await expect(page.getByText("Đánh giá tự động · Hư cấu")).toHaveCount(0);
   await page.unroute("**/api/reviews/place/*?*");
   await page.route("**/api/reviews/place/*?*", route => route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, data: { items: [], totalCount: 0, pageIndex: 1, totalPages: 0 } }) }));
-  await featured.getByRole("button", { name: "Tải lại đánh giá nổi bật" }).click();
-  await expect(featured.locator(".featured-review-state")).toHaveCount(0);
-  await expect(featured.getByText("Đánh giá tự động · Hư cấu")).toHaveCount(3);
+  await page.reload();
+  await expect(page.locator(".hp-hero")).toBeVisible();
+  await expect(page.locator(".hp-book-section")).toHaveCount(0);
 });
 
 test("shared dropdown supports keyboard, selected rows and dismissal", async ({ page }) => {
@@ -627,24 +601,13 @@ async function fixtures(
   };
 }
 
-test("place reviews integrate stable, labeled automatic entries", async ({ page }) => {
-  const { places, writes } = await fixtures(page);
-  places[3].isDemo = true;
+test("place reviews show only user reviews", async ({ page }) => {
+  const { writes } = await fixtures(page);
   await page.goto("/quan/quan-1");
   const reviews = page.getByRole("region", { name: "Đánh giá quán" });
-  const cards = reviews.locator(".automatic-review-card");
-  await expect(cards).toHaveCount(3);
-  const first = await cards.allTextContents();
-  await expect(reviews.locator("article.review-card:not(.automatic-review-card)")).toHaveCount(1);
-  await expect(reviews.getByText("Đánh giá tự động · Hư cấu", { exact: true })).toHaveCount(3);
-  await expect(page.getByRole("heading", { name: "Gợi ý cách viết đánh giá" })).toHaveCount(0);
-  await page.reload();
-  await expect(cards).toHaveCount(3);
-  expect(await cards.allTextContents()).toEqual(first);
-
-  await page.goto("/quan/quan-4");
-  await expect(cards).toHaveCount(2);
-  await expect(reviews.locator("article.review-card:not(.automatic-review-card)")).toHaveCount(0);
+  await expect(reviews.locator(".automatic-review-card")).toHaveCount(0);
+  await expect(reviews.getByText("Đánh giá tự động · Hư cấu")).toHaveCount(0);
+  await expect(reviews.locator("article.review-card")).toHaveCount(1);
   expect(writes).toHaveLength(0);
 });
 
@@ -1014,7 +977,7 @@ test("responsive pages fit 390px, 768px and 1440px and keep mobile navigation us
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/");
-    await expect(page.locator(".restaurant-card").first()).toBeVisible();
+    await expect(page.locator(".hp-place").first()).toBeVisible();
     expect(
       await page.evaluate(
         () =>
@@ -1060,16 +1023,13 @@ test("responsive pages fit 390px, 768px and 1440px and keep mobile navigation us
   await expect(page.getByRole("heading", { name: "Đánh giá từ cộng đồng" })).toBeVisible();
   await expect(page.locator(".review-card").first()).toBeVisible();
   await expect(page.locator('.review-card a[href="/quan/quan-1"]').first()).toBeVisible();
-  const automatic = page.locator("#community-feed .automatic-review-card");
-  await expect(automatic).toHaveCount(3);
-  await expect(automatic.first().getByRole("link", { name: "Đăng nhập để thả cảm xúc" })).toBeVisible();
+  await expect(page.locator("#community-feed .automatic-review-card")).toHaveCount(0);
   await page.getByRole("button", { name: "5 sao", exact: true }).click();
-  await expect(automatic.first().locator(".review-rating")).toHaveText("5/5");
-  expect(await automatic.locator(".review-rating").allTextContents()).not.toContain("4/5");
+  await expect(page.locator("#community-feed .review-rating").first()).toHaveText("5/5");
   await page.getByRole("button", { name: "Có ảnh" }).click();
   await expect(page).toHaveURL(/loc=photos/);
   await expect(page.getByRole("button", { name: "Có ảnh" })).toHaveAttribute("aria-pressed", "true");
-  await expect(automatic).toHaveCount(0);
+  await expect(page.locator("#community-feed .review-card")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 test("API failures are honest and hidden places are not rendered publicly", async ({

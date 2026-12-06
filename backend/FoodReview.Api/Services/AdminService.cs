@@ -179,30 +179,6 @@ public class AdminService : IAdminService
         return count > 0;
     }
 
-    public async Task<List<AdminAutomaticReportDto>> GetAutomaticReportsAsync()
-    {
-        using var conn = _dbFactory.CreateConnection();
-        var reports = (await conn.QueryAsync<AdminAutomaticReportDto>("""
-            SELECT m.Id, m.ReviewTarget AS Target, m.PlaceName, u.DisplayName AS ReporterName,
-                m.ReviewReason::int AS Reason, m.ReportDescription AS Description,
-                m.ReviewReportStatus::int AS Status, m.CreatedAt, m.ReviewReportHandledAt AS HandledAt
-            FROM ContactMessages m JOIN Users u ON m.ReporterId = u.Id
-            WHERE m.ReviewReason IS NOT NULL ORDER BY m.CreatedAt DESC, m.Id DESC
-            """)).AsList();
-        return reports;
-    }
-
-    public async Task<bool> ResolveAutomaticReportAsync(int id, int status)
-    {
-        using var conn = _dbFactory.CreateConnection();
-        var count = await conn.ExecuteAsync("""
-            UPDATE ContactMessages
-            SET ReviewReportStatus = @Status, ReviewReportHandledAt = CURRENT_TIMESTAMP
-            WHERE Id = @Id AND ReporterId IS NOT NULL AND ReviewReason IS NOT NULL AND ReviewReportStatus = 0
-            """, new { Id = id, Status = status });
-        return count > 0;
-    }
-
     public async Task<PagedResult<AdminReviewDto>> GetReviewsAsync(int page)
     {
         const int pageSize = 12;

@@ -28,7 +28,7 @@ export function MyReports({ userId }) {
       {reports.data?.items.length ? (
         <div className="review-list">
           {reports.data.items.map((item) => (
-            <article className="review-card report-card" key={`${item.kind}-${item.id}`}>
+            <article className="review-card report-card" key={item.id}>
               <div className="report-card-heading">
                 <h3>{reportReasons[item.reason] ?? "Lý do khác"}</h3>
                 <span className="status-badge" data-report-status={item.status ?? "received"}>
@@ -36,7 +36,7 @@ export function MyReports({ userId }) {
                 </span>
               </div>
               <p>
-                {item.reviewRemoved ? "Đánh giá đã xóa" : item.kind === "automatic" ? "Đánh giá tự động" : "Đánh giá quán"}
+                {item.reviewRemoved ? "Đánh giá đã xóa" : "Đánh giá quán"}
                 {item.placeName && <> · {item.placeSlug
                   ? <Link to={`/quan/${encodeURIComponent(item.placeSlug)}`}>{item.placeName}</Link>
                   : item.placeName}</>}

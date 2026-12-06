@@ -77,24 +77,6 @@ public class AdminController : ControllerBase
             : Ok(new ApiResponse<bool>(true, "Đã cập nhật tài khoản.", true));
     }
 
-    [HttpGet("reports/automatic")]
-    public async Task<ActionResult<ApiResponse<List<AdminAutomaticReportDto>>>> GetAutomaticReports()
-    {
-        var reports = await _adminService.GetAutomaticReportsAsync();
-        return Ok(new ApiResponse<List<AdminAutomaticReportDto>>(true, "Đã tải báo cáo đánh giá tự động.", reports));
-    }
-
-    [HttpPut("reports/automatic/{id:int}/resolve")]
-    public async Task<ActionResult<ApiResponse<bool>>> ResolveAutomaticReport(int id, SetStatusRequest request)
-    {
-        if (request.Status is not (1 or 2))
-            return BadRequest(new ApiResponse<bool>(false, "Trạng thái xử lý không hợp lệ."));
-        var success = await _adminService.ResolveAutomaticReportAsync(id, request.Status);
-        return !success
-            ? NotFound(new ApiResponse<bool>(false, "Không tìm thấy báo cáo tự động đang chờ xử lý."))
-            : Ok(new ApiResponse<bool>(true, "Đã cập nhật báo cáo.", true));
-    }
-
     [HttpGet("reviews")]
     public async Task<ActionResult<ApiResponse<PagedResult<AdminReviewDto>>>> GetReviews(
         [FromQuery, Range(1, 1000000)] int page = 1)

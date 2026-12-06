@@ -310,12 +310,12 @@ describe("Explore integration with test-only API fixtures", () => {
     const card = heading.closest("article");
     if (!card) throw new Error("Demo restaurant card is missing.");
     expect(within(card).queryByText("Quán demo", { exact: true })).toBeNull();
-    expect(within(card).getByText(/[23] đánh giá · [23] tự động/)).not.toBeNull();
+    expect(within(card).getByText("0 đánh giá")).not.toBeNull();
     expect(card.querySelector("img")?.getAttribute("src")).toBe(cover);
     expect(within(card).queryByText("Ảnh minh họa", { exact: true })).toBeNull();
     expect(screen.getByText("Giá minh họa")).not.toBeNull();
   });
-  it("shows a demo menu and automatic cards without requesting community reviews or directions", async () => {
+  it("shows a demo menu without requesting community reviews or directions", async () => {
     const fetcher = vi.fn(async (path) => {
       if (path.includes("/review-reactions/")) return response({ mine: null, counts: {} });
       return response({
@@ -338,7 +338,8 @@ describe("Explore integration with test-only API fixtures", () => {
     expect(screen.getByText("Cơm sườn")).not.toBeNull();
     expect(screen.queryByRole("link", { name: /Google Maps/ })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Đánh giá từ cộng đồng" })).toBeNull();
-    expect(screen.getAllByText("Đánh giá tự động · Hư cấu").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("Đánh giá tự động · Hư cấu")).toBeNull();
+    expect(document.querySelector(".automatic-review-card")).toBeNull();
     expect(fetcher.mock.calls.some(([path]) => path.includes("/reviews/place/"))).toBe(false);
   });
   it("shows a real empty state and no stale next-page button", async () => {

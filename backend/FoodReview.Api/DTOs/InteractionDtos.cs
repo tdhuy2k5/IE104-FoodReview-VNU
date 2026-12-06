@@ -46,7 +46,4 @@ public record AdminUserDto(int Id, string Email, string DisplayName, string? Ava
 public record AdminReviewDto(int Id, string PlaceName, string AuthorName, string Content, int Rating,
     int Status, DateTime CreatedAt);
 
-public record AdminAutomaticReportDto(int Id, string? Target, string? PlaceName, string ReporterName,
-    int Reason, string? Description, int Status, DateTime CreatedAt, DateTime? HandledAt);
-
 public record SetStatusRequest([Range(0, 2)] int Status);

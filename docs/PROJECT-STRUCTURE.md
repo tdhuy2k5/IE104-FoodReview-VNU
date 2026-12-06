@@ -26,7 +26,7 @@ IE104-FoodReview-VNU/
 │       │   ├── IDbConnectionFactory.cs
 │       │   ├── PlaceCatalogSeeder.cs  # Nạp danh mục seed vào PostgreSQL
 │       │   ├── QueryRows.cs
-│       │   └── ReviewTarget.cs  # Tìm đánh giá thật hoặc tự động theo khóa
+│       │   └── ReviewTarget.cs  # Tìm đánh giá theo khóa
 │       ├── DTOs/  # Kiểu yêu cầu và kết quả API
 │       │   ├── AreaCategoryDtos.cs
 │       │   ├── AuthDtos.cs
@@ -34,7 +34,7 @@ IE104-FoodReview-VNU/
 │       │   ├── InteractionDtos.cs
 │       │   ├── PlaceDtos.cs
 │       │   ├── RagDtos.cs
-│       │   ├── ReportHistoryDtos.cs  # Dữ liệu lịch sử báo cáo và yêu cầu báo cáo tự động
+│       │   ├── ReportHistoryDtos.cs  # Dữ liệu lịch sử báo cáo
 │       │   ├── ReviewDtos.cs
 │       │   └── ReviewReplyDtos.cs  # Dữ liệu gửi và nhận của phản hồi
 │       ├── Helpers/
@@ -63,7 +63,7 @@ IE104-FoodReview-VNU/
 │       │   ├── LocalFileStorageService.cs
 │       │   ├── PlaceService.cs  # Lọc, sắp xếp và phân trang danh sách quán
 │       │   ├── RagService.cs
-│       │   ├── ReportService.cs  # Truy vấn lịch sử cá nhân và lưu báo cáo đánh giá tự động
+│       │   ├── ReportService.cs  # Truy vấn lịch sử báo cáo cá nhân
 │       │   ├── ReviewReplyService.cs  # Đọc, gửi và xóa phản hồi trong PostgreSQL
 │       │   └── ReviewService.cs  # Đọc, tạo, cập nhật và xóa đánh giá
 │       ├── wwwroot/
@@ -198,8 +198,6 @@ IE104-FoodReview-VNU/
 │   │   │   │   ├── reportsApi.js  # Hàm gọi REST API của nhóm
 │   │   │   │   └── reportTypes.js  # Hợp đồng dữ liệu ghi bằng JSDoc
 │   │   │   └── reviews/  # Đánh giá, ảnh, biểu cảm và phản hồi
-│   │   │       ├── AutomaticReviewCard.jsx  # Thẻ đánh giá tự động có nhãn
-│   │   │       ├── automaticReviews.js  # Sinh nội dung minh họa ổn định theo quán
 │   │   │       ├── FeaturedReviews.css  # Kiểu hiển thị phần nổi bật
 │   │   │       ├── FeaturedReviews.jsx  # Danh sách đánh giá nổi bật và hộp xem đầy đủ
 │   │   │       ├── ImageUploader.jsx  # Chọn và xem trước ảnh đính kèm

@@ -8,7 +8,6 @@ import { Icon } from "../../shared/ui/Icon";
 import { Modal } from "../../shared/ui/Modal";
 import { Photo } from "../../shared/ui/Photo";
 import { ReviewInteractions } from "./ReviewInteractions";
-import { automaticReviewLabel, loadAutomaticReviewGroups } from "./automaticReviews";
 import "./FeaturedReviews.css";
 
 function compareCommunityReviews(a, b) {
@@ -21,37 +20,24 @@ export async function loadFeaturedReviews(signal, limit = 3) {
   const places = list.items.filter((place) => place.status === 1 && !place.isDemo);
   const candidateCount = Math.max(6, limit * 2);
   const communityCandidates = places.filter((place) => place.reviewCount > 0).slice(0, candidateCount);
-  const [communityResults, automaticResults] = await Promise.all([
-    Promise.allSettled(communityCandidates.map(async (place) => {
+  const communityResults = await Promise.allSettled(
+    communityCandidates.map(async (place) => {
       const page = await reviewsApi.reviews(place.id, 1, signal);
       const review = page.items
         .filter((item) => item.placeId === place.id && item.status === 1 && item.rating >= 4 && item.content.trim())
         .sort(compareCommunityReviews)[0];
-      return review ? { source: "community", review, place } : null;
-    })),
-    loadAutomaticReviewGroups(places.slice(0, candidateCount), signal),
-  ]);
-  const automatic = automaticResults.flatMap((result) => {
-    if (result.status !== "fulfilled" || !result.value) return [];
-    const { place, reviews } = result.value;
-    const review = reviews.filter((item) => item.rating >= 4)
-      .sort((a, b) => b.rating - a.rating)[0];
-    return review ? [{ source: "automatic", review, place }] : [];
-  });
-  const communityLimit = automatic.length > 0 ? Math.max(1, limit - 1) : limit;
-  const community = communityResults.flatMap((result) =>
-    result.status === "fulfilled" && result.value ? [result.value] : [],
-  ).sort((a, b) => compareCommunityReviews(a.review, b.review))
-    .slice(0, communityLimit);
-  const featuredPlaceIds = new Set(community.map(({ place }) => place.id));
-  automatic.sort((a, b) =>
-    Number(featuredPlaceIds.has(a.place.id)) - Number(featuredPlaceIds.has(b.place.id)) ||
-    b.review.rating - a.review.rating,
+      return review ? { review, place } : null;
+    }),
   );
-  const items = [...community, ...automatic.slice(0, Math.max(0, limit - community.length))];
+  const items = communityResults
+    .flatMap((result) =>
+      result.status === "fulfilled" && result.value ? [result.value] : [],
+    )
+    .sort((a, b) => compareCommunityReviews(a.review, b.review))
+    .slice(0, limit);
   return {
     items,
-    failed: [...communityResults, ...automaticResults].some((result) => result.status === "rejected"),
+    failed: communityResults.some((result) => result.status === "rejected"),
   };
 }
 
@@ -64,17 +50,13 @@ function reviewPreview(content) {
 }
 
 function FeaturedReviewMeta({ entry }) {
-  const name = entry.source === "community" ? entry.review.author.displayName : entry.review.name;
+  const name = entry.review.author.displayName;
   return (
     <div className="featured-review-meta">
       <span className="avatar-initial" aria-hidden="true">{name[0]}</span>
       <div>
         <h3>{name}</h3>
-        {entry.source === "community" ? (
-          <time dateTime={entry.review.createdAt}>{dateLabel(entry.review.createdAt)}</time>
-        ) : (
-          <span className="automatic-review-label">{automaticReviewLabel}</span>
-        )}
+        <time dateTime={entry.review.createdAt}>{dateLabel(entry.review.createdAt)}</time>
       </div>
       <span className="featured-review-rating"><Icon name="star" size={15} />{entry.review.rating}/5</span>
     </div>
@@ -115,7 +97,7 @@ export function FeaturedReviews() {
               <div className="featured-review-grid">
                 {resource.data.items.map((entry) => {
                   const { place, review } = entry;
-                  const name = entry.source === "community" ? entry.review.author.displayName : entry.review.name;
+                  const name = review.author.displayName;
                   return (
                     <article className="featured-review-card" key={review.id}>
                       <FeaturedReviewMeta entry={entry} />
@@ -127,9 +109,7 @@ export function FeaturedReviews() {
                         <button type="button" className="text-button featured-review-read-more" onClick={() => openReview(entry)}
                           aria-label={`Đọc tiếp đánh giá tại ${place.name}`}>Đọc tiếp <Icon name="arrow" size={14} /></button>
                       </div>
-                      {entry.source === "community"
-                        ? <ReviewInteractions reviewId={entry.review.id} authorId={entry.review.author.id} />
-                        : <ReviewInteractions reviewId={entry.review.id} />}
+                      <ReviewInteractions reviewId={review.id} authorId={review.author.id} />
                     </article>
                   );
                 })}
@@ -142,12 +122,10 @@ export function FeaturedReviews() {
         )}
       </div>
       {selected && (
-        <Modal title={`${selected.source === "automatic" ? "Đánh giá tự động" : "Trải nghiệm"} tại ${selected.place.name}`} onClose={() => setSelected(null)}>
+        <Modal title={`Trải nghiệm tại ${selected.place.name}`} onClose={() => setSelected(null)}>
           <FeaturedReviewMeta entry={selected} />
           <p className="featured-review-full-content">{selected.review.content}</p>
-          {selected.source === "community"
-            ? <ReviewInteractions reviewId={selected.review.id} authorId={selected.review.author.id} showReplies />
-            : <ReviewInteractions reviewId={selected.review.id} showReplies />}
+          <ReviewInteractions reviewId={selected.review.id} authorId={selected.review.author.id} showReplies />
           {selectedImage && (
             <div className="featured-review-gallery">
               <Photo key={selectedImage.id} src={selectedImage.imageUrl}

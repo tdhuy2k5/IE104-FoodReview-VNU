@@ -6,7 +6,6 @@
 
 /**
  * @typedef {Omit<Report, "status"> & object} MyReport
- * @property {"review" | "automatic"} kind
  * @property {number} reason
  * @property {string | null} [description]
  * @property {number | null} status

@@ -33,7 +33,7 @@ Không dùng Three.js/GSAP hoặc thư viện animation. Hook `useTilt` hỗ tr�
 
 ## Hợp đồng API
 
-Nhóm Tiêu chí quán lọc kết quả trước khi phân trang. “Có đánh giá cộng đồng” tính cả nội dung tự động có gắn nhãn, vốn có ở mọi hồ sơ quán công khai. Thẻ quán và trang chi tiết hiển thị tổng số bài kèm số bài tự động. “Từ 4 sao” gửi `MinRating` và dùng điểm trung bình từ bài do người dùng đăng đã xuất bản. Hai hướng giá chỉ lấy quán có giá và “Quán mới đăng” lấy quán được thêm vào web trong 30 ngày qua. `SortOrders` sắp thứ tự các kết quả đã đáp ứng tiêu chí.
+Nhóm Tiêu chí quán lọc kết quả trước khi phân trang. “Có đánh giá cộng đồng” dựa trên các bài đánh giá do người dùng đăng. Thẻ quán và trang chi tiết hiển thị tổng số bài đánh giá do người dùng đăng. “Từ 4 sao” gửi `MinRating` và dùng điểm trung bình từ bài do người dùng đăng đã xuất bản. Hai hướng giá chỉ lấy quán có giá và “Quán mới đăng” lấy quán được thêm vào web trong 30 ngày qua. `SortOrders` sắp thứ tự các kết quả đã đáp ứng tiêu chí.
 
 Mỗi nhóm trong `src/features/` chứa các hàm gọi API và ghi chú JSDoc mô tả dữ liệu trả về. `src/shared/api/http.js` xử lý yêu cầu HTTP, token và lỗi dùng chung. Hãy đối chiếu endpoint với controller thực tế.
 

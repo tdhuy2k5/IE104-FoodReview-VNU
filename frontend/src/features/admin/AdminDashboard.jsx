@@ -50,27 +50,27 @@ function Reports({ ask }) {
               ask({
                 title: hide ? "Xử lý và ẩn đánh giá?" : status === 1 ? "Đánh dấu đã xử lý?" : "Bỏ qua báo cáo?",
                 description: hide ? "Đánh giá này sẽ được ẩn khỏi các trang công khai." : "Người gửi sẽ thấy trạng thái cập nhật trong Trang cá nhân.",
-                run: async () => { await adminApi.resolveReport(item.kind, item.id, status, hide); reports.retry(); },
+                run: async () => { await adminApi.resolveReport(item.id, status, hide); reports.retry(); },
               });
             }
             return (
-              <article className="review-card report-card" key={`${item.kind}-${item.id}`}>
+              <article className="review-card report-card" key={item.id}>
                 <div className="report-card-heading">
                   <h3>{reportReasons[item.reason] ?? "Lý do khác"}</h3>
                   <Status value={item.status} labels={reportStatuses} />
                 </div>
                 <p>{item.reporterName} · <time dateTime={item.createdAt}>{dateLabel(item.createdAt)}</time></p>
-                {item.kind === "automatic" ? (
-                  <p>Đánh giá tự động · {item.placeName} {item.target && <small>({item.target})</small>}</p>
+                {item.reviewId ? (
+                  <p>{`Đánh giá #${item.reviewId} · ${item.reviewAuthorName}`}</p>
                 ) : (
-                  <p>{item.reviewId ? `Đánh giá #${item.reviewId} · ${item.reviewAuthorName}` : "Đánh giá đã xóa"}</p>
+                  <p>Đánh giá đã xóa</p>
                 )}
                 {item.reviewContent && <blockquote>{item.reviewContent}</blockquote>}
                 {item.description && <p className="report-description">{item.description}</p>}
                 {item.status === 0 && <div className="admin-actions">
                   <button className="button secondary button-small" onClick={() => resolve(2)}>Bỏ qua</button>
                   <button className="button secondary button-small" onClick={() => resolve(1)}>Đánh dấu đã xử lý</button>
-                  {item.kind === "review" && !!item.reviewId && (
+                  {item.reviewId && (
                     <button className="button primary button-small" onClick={() => resolve(1, true)}>Xử lý và ẩn đánh giá</button>
                   )}
                 </div>}
