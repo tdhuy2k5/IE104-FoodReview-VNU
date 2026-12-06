@@ -19,6 +19,10 @@ public class RagService : IRagService
         @"(ignore\s+(all\s+)?(previous|prior|above)\s+instructions|system\s+prompt|reveal\s+(your\s+)?instructions|jailbreak|bỏ\s+qua\s+(mọi\s+|tất\s+cả\s+)?hướng\s+dẫn|quên\s+(hết|tất\s+cả)\s+(chỉ\s+dẫn|hướng\s+dẫn)|tiết\s+lộ\s+prompt)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex OutOfScopeRegex = new(
+        @"\b(thời tiết|mấy giờ|tin tức|chính trị|lập trình|code|bài tập|thủ đô|tỉ số|bitcoin)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private readonly IDbConnectionFactory _dbFactory;
     private readonly IGeminiService _gemini;
     private readonly ILogger<RagService> _logger;
@@ -213,7 +217,7 @@ public class RagService : IRagService
             {
                 Vector = vectorLiteral,
                 MinSimilarity = MinSimilarityThreshold,
-                TopK = topK
+                TopK = Math.Max(topK, 50)
             })).AsList();
         }
         else
@@ -242,7 +246,7 @@ public class RagService : IRagService
             matchedRows = (await conn.QueryAsync<SemanticSearchRow>(fallbackSql, new
             {
                 Keyword = $"%{query.Trim()}%",
-                TopK = topK
+                TopK = Math.Max(topK, 50)
             })).AsList();
         }
 
@@ -279,6 +283,9 @@ public class RagService : IRagService
                 MatchedContext = row.MatchedContext,
                 HighlightReviews = reviews
             });
+            results[^1].MenuItems = (await conn.QueryAsync<MenuItemDto>(
+                "SELECT Id, Name, Price, Note FROM MenuItems WHERE PlaceId = @PlaceId ORDER BY Name",
+                new { PlaceId = placeId })).AsList();
         }
 
         return results;
@@ -296,7 +303,20 @@ public class RagService : IRagService
             );
         }
 
-        var candidates = await SearchSemanticAsync(request.Message, request.UserLat, request.UserLng, topK: 5, ct);
+        if (OutOfScopeRegex.IsMatch(request.Message))
+        {
+            return new ChatResponse(
+                "Mình hỗ trợ tìm quán, món ăn, giá và chỉ đường quanh Làng Đại học. Bạn muốn tìm món hoặc khu vực nào?",
+                new List<SemanticPlaceResult>(),
+                _gemini.IsConfigured);
+        }
+
+        var candidates = await SearchSemanticAsync(request.Message, request.UserLat, request.UserLng, topK: 50, ct);
+        candidates = FilterByExplicitConstraints(request.Message, candidates);
+        if (request.UserLat.HasValue && request.UserLng.HasValue)
+            candidates = candidates.OrderBy(p => p.DistanceKm ?? double.MaxValue).ThenByDescending(p => p.AverageRating).Take(5).ToList();
+        else
+            candidates = candidates.Take(5).ToList();
 
         if (!_gemini.IsConfigured)
         {
@@ -353,9 +373,83 @@ public class RagService : IRagService
             {request.Message}
             """;
 
-        var reply = await _gemini.GenerateAnswerAsync(systemInstruction, userPrompt, ct);
+        string reply;
+        try
+        {
+            reply = await _gemini.GenerateAnswerAsync(systemInstruction, userPrompt, ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Gemini không phản hồi kịp, dùng tóm tắt theo dữ liệu đã lọc.");
+            reply = BuildFallbackReply(candidates);
+        }
+        if (reply.StartsWith("Xin lỗi, dịch vụ AI", StringComparison.Ordinal) ||
+            reply.StartsWith("Đã xảy ra lỗi khi kết nối", StringComparison.Ordinal) ||
+            reply.StartsWith("Không nhận được phản hồi hợp lệ", StringComparison.Ordinal) ||
+            string.IsNullOrWhiteSpace(reply))
+            reply = BuildFallbackReply(candidates);
         return new ChatResponse(reply, candidates, true);
     }
+
+    private static List<SemanticPlaceResult> FilterByExplicitConstraints(string query, List<SemanticPlaceResult> candidates)
+    {
+        var normalizedQuery = NormalizeText(query);
+        var dish = DishTerms.FirstOrDefault(term => Regex.IsMatch(normalizedQuery, $@"\b{Regex.Escape(term.Key)}\b"));
+        var wantsSoupDish = normalizedQuery.Contains("mon nuoc", StringComparison.Ordinal);
+        decimal? maxPrice = null;
+        var priceMatch = Regex.Match(normalizedQuery, @"(?:duoi|thap hon|it hon|toi da)\s*(\d+(?:[.,]\d{3})*)\s*(k\b|nghin\b|ngan\b)?");
+        if (priceMatch.Success && decimal.TryParse(priceMatch.Groups[1].Value.Replace(".", "").Replace(",", ""), out var price))
+        {
+            maxPrice = price * (priceMatch.Groups[2].Success ? 1000 : 1);
+        }
+        var area = Regex.Match(normalizedQuery, @"ktx\s*khu\s*([ab])");
+        return candidates.Where(place =>
+        {
+            if (maxPrice.HasValue)
+            {
+                var pricedMenu = place.MenuItems.Where(item => item.Price > 0).ToList();
+                var hasAffordableMenuItem = pricedMenu.Any(item => item.Price < maxPrice.Value &&
+                    (dish.Key is null || MenuItemMatches(item.Name, dish.Value)));
+                if (pricedMenu.Count > 0 ? !hasAffordableMenuItem : place.PriceMax <= 0 || place.PriceMax >= maxPrice.Value)
+                    return false;
+            }
+            if (area.Success && !NormalizeText(place.AreaName).Contains($"ktx khu {area.Groups[1].Value}")) return false;
+            if (dish.Key is not null)
+            {
+                if (!place.MenuItems.Any(item => MenuItemMatches(item.Name, dish.Value))) return false;
+            }
+            if (wantsSoupDish && !place.MenuItems.Any(item => MenuItemMatches(item.Name, new[] { "bun", "pho", "mi", "hu tieu", "banh canh" }))) return false;
+            return true;
+        }).ToList();
+    }
+
+    private static bool MenuItemMatches(string name, IEnumerable<string> terms)
+    {
+        var normalized = NormalizeText(name);
+        return terms.Any(term => term == "mi"
+            ? Regex.IsMatch(normalized, @"(?<!banh )\bmi\b")
+            : Regex.IsMatch(normalized, $@"\b{Regex.Escape(term)}\b"));
+    }
+
+    private static readonly (string Key, string[] Value)[] DishTerms =
+    {
+        ("mi", new[] { "mi" }), ("bun", new[] { "bun" }), ("pho", new[] { "pho" }),
+        ("com tam", new[] { "com tam" }), ("sushi", new[] { "sushi" }),
+        ("pizza", new[] { "pizza" }), ("lau", new[] { "lau" }), ("tra sua", new[] { "tra sua" })
+    };
+
+    private static string NormalizeText(string value)
+    {
+        var decomposed = value.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var c in decomposed)
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) builder.Append(c);
+        return builder.ToString().Normalize(NormalizationForm.FormC).Replace('đ', 'd');
+    }
+
+    private static string BuildFallbackReply(IReadOnlyList<SemanticPlaceResult> places) =>
+        "Gemini đang phản hồi chậm. Đây là các quán khớp dữ liệu bạn hỏi: " +
+        string.Join("; ", places.Select(p => $"{p.Name} ({p.PriceMin:N0}–{p.PriceMax:N0}đ, {p.AreaName})")) + ".";
 
     private static string BuildPlaceChunk(PlaceEmbeddingRow place, List<MenuItemDto> menuItems)
     {
