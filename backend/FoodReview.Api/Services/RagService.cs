@@ -448,7 +448,7 @@ public class RagService : IRagService
     }
 
     private static string BuildFallbackReply(IReadOnlyList<SemanticPlaceResult> places) =>
-        "Gemini đang phản hồi chậm. Đây là các quán khớp dữ liệu bạn hỏi: " +
+        "Dựa trên thông tin hiện có, đây là một số quán phù hợp với yêu cầu của bạn: " +
         string.Join("; ", places.Select(p => $"{p.Name} ({p.PriceMin:N0}–{p.PriceMax:N0}đ, {p.AreaName})")) + ".";
 
     private static string BuildPlaceChunk(PlaceEmbeddingRow place, List<MenuItemDto> menuItems)
