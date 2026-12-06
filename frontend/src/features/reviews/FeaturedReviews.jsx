@@ -15,10 +15,12 @@ function compareCommunityReviews(a, b) {
   return b.rating - a.rating || Date.parse(b.createdAt) - Date.parse(a.createdAt);
 }
 
-export async function loadFeaturedReviews(signal) {
-  const list = await placesApi.places({ SortBy: "rating", PageIndex: 1, PageSize: 12 }, signal);
+export async function loadFeaturedReviews(signal, limit = 3) {
+  const poolSize = Math.max(12, limit * 3);
+  const list = await placesApi.places({ SortBy: "rating", PageIndex: 1, PageSize: poolSize }, signal);
   const places = list.items.filter((place) => place.status === 1 && !place.isDemo);
-  const communityCandidates = places.filter((place) => place.reviewCount > 0).slice(0, 6);
+  const candidateCount = Math.max(6, limit * 2);
+  const communityCandidates = places.filter((place) => place.reviewCount > 0).slice(0, candidateCount);
   const [communityResults, automaticResults] = await Promise.all([
     Promise.allSettled(communityCandidates.map(async (place) => {
       const page = await reviewsApi.reviews(place.id, 1, signal);
@@ -27,7 +29,7 @@ export async function loadFeaturedReviews(signal) {
         .sort(compareCommunityReviews)[0];
       return review ? { source: "community", review, place } : null;
     })),
-    loadAutomaticReviewGroups(places.slice(0, 6), signal),
+    loadAutomaticReviewGroups(places.slice(0, candidateCount), signal),
   ]);
   const automatic = automaticResults.flatMap((result) => {
     if (result.status !== "fulfilled" || !result.value) return [];
@@ -36,16 +38,17 @@ export async function loadFeaturedReviews(signal) {
       .sort((a, b) => b.rating - a.rating)[0];
     return review ? [{ source: "automatic", review, place }] : [];
   });
+  const communityLimit = automatic.length > 0 ? Math.max(1, limit - 1) : limit;
   const community = communityResults.flatMap((result) =>
     result.status === "fulfilled" && result.value ? [result.value] : [],
   ).sort((a, b) => compareCommunityReviews(a.review, b.review))
-    .slice(0, automatic.length > 0 ? 2 : 3);
+    .slice(0, communityLimit);
   const featuredPlaceIds = new Set(community.map(({ place }) => place.id));
   automatic.sort((a, b) =>
     Number(featuredPlaceIds.has(a.place.id)) - Number(featuredPlaceIds.has(b.place.id)) ||
     b.review.rating - a.review.rating,
   );
-  const items = [...community, ...automatic.slice(0, 3 - community.length)];
+  const items = [...community, ...automatic.slice(0, Math.max(0, limit - community.length))];
   return {
     items,
     failed: [...communityResults, ...automaticResults].some((result) => result.status === "rejected"),

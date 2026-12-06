@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Photo } from "../../shared/ui/Photo";
 import { priceRange, dateLabel } from "../../shared/format";
@@ -100,8 +100,24 @@ function RightPage({ entry, page }) {
 
 export function FeaturedBook({ entries = [], loading = false }) {
   const [index, setIndex] = useState(0);
-  const [next, setNext] = useState(null);
-  const list = entries.slice(0, 4);
+  const [flipState, setFlipState] = useState(null);
+  const list = entries.slice(0, 9);
+  const count = list.length;
+
+  // Tự động lật trang mỗi 5 giây. Bộ đếm được đặt lại sau mỗi lần lật
+  // (kể cả khi người dùng tự bấm) nhờ phụ thuộc vào `index`.
+  useEffect(() => {
+    if (count < 2) return undefined;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      setFlipState((value) =>
+        value === null ? { target: (index + 1) % count, dir: 1 } : value,
+      );
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [index, count]);
 
   if (loading && !list.length) {
     return (
@@ -119,23 +135,45 @@ export function FeaturedBook({ entries = [], loading = false }) {
   }
   if (!list.length) return null;
 
-  const flipping = next !== null;
+  const flipping = flipState !== null;
+  const backward = flipState?.dir === -1;
+  const targetIndex = flipState?.target ?? index;
   const current = list[index];
-  const target = list[next ?? index];
-  const total = list.length * 2;
+  const target = list[targetIndex];
   const leftPage = index * 2 + 1;
+  const targetLeftPage = targetIndex * 2 + 1;
+  const targetRightPage = targetIndex * 2 + 2;
 
-  const flip = () => {
-    if (flipping || list.length < 2) return;
-    setNext((index + 1) % list.length);
+  const flip = (step) => {
+    if (flipping || count < 2) return;
+    setFlipState({
+      target: (index + step + count) % count,
+      dir: step < 0 ? -1 : 1,
+    });
   };
   const finishFlip = () => {
-    setIndex((value) => next ?? value);
-    setNext(null);
+    if (flipState) setIndex(flipState.target);
+    setFlipState(null);
   };
   const jump = (value) => {
     if (!flipping) setIndex(value);
   };
+
+  const baseLeft = backward ? target : current;
+  const baseRight = backward ? current : target;
+  const baseLeftPage = backward ? targetLeftPage : leftPage;
+  const baseRightPage = backward ? leftPage + 1 : targetRightPage;
+
+  const leafFront = backward ? (
+    <LeftPage entry={current} page={leftPage} />
+  ) : (
+    <RightPage entry={current} page={leftPage + 1} />
+  );
+  const leafBack = backward ? (
+    <RightPage entry={target} page={targetRightPage} />
+  ) : (
+    <LeftPage entry={target} page={targetLeftPage} />
+  );
 
   return (
     <section className="hp-book-section" aria-label="Đánh giá nổi bật">
@@ -144,21 +182,37 @@ export function FeaturedBook({ entries = [], loading = false }) {
         <div className="hp-book">
           <div className="hp-book-stage">
             <div className="hp-book-spread">
-              <LeftPage entry={current} page={leftPage} />
-              <RightPage entry={target} page={(next ?? index) * 2 + 2} />
+              <button
+                type="button"
+                className="hp-book-flip hp-book-flip--left"
+                onClick={() => flip(-1)}
+                disabled={flipping || count < 2}
+                aria-label="Lật trang trước"
+              />
+              <LeftPage entry={baseLeft} page={baseLeftPage} />
+              <RightPage entry={baseRight} page={baseRightPage} />
+              <button
+                type="button"
+                className="hp-book-flip hp-book-flip--right"
+                onClick={() => flip(1)}
+                disabled={flipping || count < 2}
+                aria-label="Lật trang sau"
+              />
             </div>
             <span className="hp-book-spine" aria-hidden="true" />
             {flipping && (
               <div
-                className="hp-book-leaf"
+                className={`hp-book-leaf${
+                  backward ? " hp-book-leaf--prev" : ""
+                }`}
                 onAnimationEnd={finishFlip}
                 aria-hidden="true"
               >
                 <div className="hp-book-leaf-face hp-book-leaf-face--front">
-                  <RightPage entry={current} page={leftPage + 1} />
+                  {leafFront}
                 </div>
                 <div className="hp-book-leaf-face hp-book-leaf-face--back">
-                  <LeftPage entry={target} page={(next ?? index) * 2 + 1} />
+                  {leafBack}
                 </div>
               </div>
             )}
@@ -176,18 +230,6 @@ export function FeaturedBook({ entries = [], loading = false }) {
                 />
               ))}
             </div>
-            <span className="hp-book-count">
-              Trang {pad(leftPage)}–{pad(leftPage + 1)} · còn{" "}
-              {pad(total - (leftPage + 1))}
-            </span>
-            <button
-              className="hp-book-flip"
-              type="button"
-              onClick={flip}
-              disabled={flipping || list.length < 2}
-            >
-              Lật trang →
-            </button>
           </div>
         </div>
       </div>

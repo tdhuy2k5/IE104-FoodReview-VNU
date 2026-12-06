@@ -23,7 +23,9 @@ export function HomePage() {
       return { categories, places };
     }, []),
   );
-  const featured = useResource(loadFeaturedReviews);
+  const featured = useResource(
+    useCallback((signal) => loadFeaturedReviews(signal, 9), []),
+  );
   const placeList = lookups.data?.places;
   const categories = lookups.data?.categories || [];
 

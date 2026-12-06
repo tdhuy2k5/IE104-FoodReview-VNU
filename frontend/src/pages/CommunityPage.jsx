@@ -65,7 +65,7 @@ export function CommunityPage() {
             Chọn quán để đánh giá <Icon name="arrow" size={17} />
           </Link>
         </div>
-        <figure className="participation-hero-image">
+        <figure id="community-hero-image" className="participation-hero-image">
           <img src="/images/participation/community.jpg" alt="Ba bạn sinh viên chibi trò chuyện bên tô bún" width="1536" height="1024" />
         </figure>
       </header>

@@ -1834,10 +1834,13 @@ fieldset:disabled input[type="file"]::file-selector-button { cursor: not-allowed
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   overflow: hidden;
-  border-radius: 23px;
+  /* border-radius: 23px; */
+  width: 100vw; /* full bleed */
+  margin-left: calc(50% - 50vw);
   background: #723d46;
   color: #fffaf0;
   margin-bottom: clamp(28px, 6vw, 60px);
+  align-items: stretch; /* đảm bảo ảnh fill cái header */
 }
 .participation-hero-dark {
   background: #6a383f;
@@ -1886,6 +1889,7 @@ fieldset:disabled input[type="file"]::file-selector-button { cursor: not-allowed
   height: 100%;
   object-fit: cover;
 }
+
 .community-layout, .contact-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
