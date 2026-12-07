@@ -9,6 +9,10 @@ public class MenuItemDto
     public string Name { get; set; } = string.Empty;
     public decimal Price { get; set; }
     public string? Note { get; set; }
+    public string? PriceSourceUrl { get; set; }
+    public string? MenuSourceUrl { get; set; }
+    public decimal? PriceMax { get; set; }
+    public bool IsAddOn { get; set; }
 
     public MenuItemDto() { }
     public MenuItemDto(int id, string name, decimal price, string? note)
@@ -81,24 +85,15 @@ public class PlaceDetailDto
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public List<MenuItemDto> MenuItems { get; set; } = new();
-    public List<ReviewDto> RecentReviews { get; set; } = new();
     public bool IsFavorite { get; set; }
     public bool IsDemo { get; set; }
     public string? SourceUrl { get; set; }
     public string? PhotoSourceUrl { get; set; }
+    public string? PriceRangeSourceUrl { get; set; }
+    public string? PriceRangeNote { get; set; }
+    public bool PriceRangeFromMenu { get; set; }
     public double? DistanceKm { get; set; }
     public string? GoogleMapsUrl { get; set; }
-
-    public PlaceDetailDto() { }
-    public PlaceDetailDto(int id, string name, string slug, string? description, string address, int areaId, string areaName, int categoryId, string categoryName, decimal priceMin, decimal priceMax, string openingHours, double? latitude, double? longitude, string? coverImageUrl, double averageRating, int reviewCount, PlaceStatus status, DateTime createdAt, DateTime updatedAt, List<MenuItemDto> menuItems, List<ReviewDto> recentReviews, bool isFavorite)
-    {
-        Id = id; Name = name; Slug = slug; Description = description; Address = address;
-        AreaId = areaId; AreaName = areaName; CategoryId = categoryId; CategoryName = categoryName;
-        PriceMin = priceMin; PriceMax = priceMax; OpeningHours = openingHours; Latitude = latitude;
-        Longitude = longitude; CoverImageUrl = coverImageUrl; AverageRating = averageRating;
-        ReviewCount = reviewCount; Status = status; CreatedAt = createdAt; UpdatedAt = updatedAt;
-        MenuItems = menuItems; RecentReviews = recentReviews; IsFavorite = isFavorite;
-    }
 }
 
 public record PlaceFilterParams(

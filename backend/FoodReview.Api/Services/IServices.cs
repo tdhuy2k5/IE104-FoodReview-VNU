@@ -35,9 +35,10 @@ public interface IReviewService
     Task<ReviewDto> CreateReviewAsync(int placeId, int userId, CreateReviewRequest request);
     Task<ReviewDto> UpdateReviewAsync(int reviewId, int userId, UpdateReviewRequest request);
     Task<bool> DeleteReviewAsync(int reviewId, int userId);
-    Task<PagedResult<ReviewDto>> GetReviewsByPlaceAsync(int placeId, int pageIndex = 1, int pageSize = 10);
+    Task<PagedResult<ReviewDto>> GetReviewsByPlaceAsync(int placeId, int pageIndex = 1, int pageSize = 10, int? reviewId = null);
     Task<PagedResult<ReviewDto>> GetReviewsByUserAsync(int userId, int pageIndex = 1, int pageSize = 10);
     Task<PagedResult<ReviewDto>> GetCommunityReviewsAsync(int pageIndex, int pageSize, bool withPhotos, bool fiveStars);
+    Task<List<ReviewDto>> GetFeaturedReviewsAsync(int? placeId = null);
 }
 
 public interface IInteractionService
@@ -57,7 +58,6 @@ public interface IAdminService
     Task<List<ReportDto>> GetReportsAsync(ReportStatus? status = null);
     Task<bool> ResolveReportAsync(int reportId, int adminId, ResolveReportRequest request);
     Task<List<AdminUserDto>> GetAllUsersAsync();
-    Task<bool> ToggleUserBanStatusAsync(int userId);
     Task<List<PlaceSummaryDto>> GetAllPlacesForAdminAsync();
     Task<bool> ToggleReviewVisibilityAsync(int reviewId, ReviewStatus newStatus);
 }

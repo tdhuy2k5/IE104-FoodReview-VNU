@@ -1,9 +1,12 @@
-import { json, request } from "../../shared/api/http";
+import { ApiError, json, request } from "../../shared/api/http";
 export const adminApi = {
   adminReports: async (signal) => {
     const [reviews, automatic] = await Promise.all([
       request("/admin/reports", { signal }),
-      request("/admin/reports/automatic", { signal }),
+      request("/admin/reports/automatic", { signal }).catch((error) => {
+        if (error instanceof ApiError && error.status === 404) return [];
+        throw error;
+      }),
     ]);
     return [
       ...reviews.map((item) => ({ ...item, kind: "review" })),

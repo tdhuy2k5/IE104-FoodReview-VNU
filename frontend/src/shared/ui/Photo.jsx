@@ -8,14 +8,22 @@ const illustrationPaths = [
   "/images/catalog-food/",
 ];
 
+export function isFoodIllustration(src) {
+  return illustrationPaths.some((path) => src?.startsWith(path));
+}
+
+export function isLocalVenuePhoto(src) {
+  return src?.startsWith("/images/venue-photos/") ?? false;
+}
+
 export function Photo({
   src,
   alt,
   priority = false,
   className = "",
 }) {
-  const isIllustration = illustrationPaths.some((path) => src?.startsWith(path));
-  const url = isIllustration ? src : mediaUrl(src);
+  const isIllustration = isFoodIllustration(src);
+  const url = isIllustration || isLocalVenuePhoto(src) ? src : mediaUrl(src);
   const [failedUrl, setFailedUrl] = useState();
   if (!url || failedUrl === url)
     return (

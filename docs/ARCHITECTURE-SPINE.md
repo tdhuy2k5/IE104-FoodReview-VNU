@@ -29,16 +29,9 @@ FoodReview.Api/
 │   ├── ReportsController.cs
 │   ├── AdminController.cs
 │   └── UploadController.cs
-├── Models/                   # Domain Entities & Database Mapping
-│   ├── User.cs
-│   ├── Area.cs
-│   ├── Category.cs
-│   ├── Place.cs
-│   ├── MenuItem.cs
-│   ├── Review.cs
-│   ├── ReviewImage.cs
-│   ├── Report.cs
-│   └── Favorite.cs
+├── Models/                   # Tài khoản và các enum dùng chung
+│   ├── Enums.cs
+│   └── User.cs
 ├── DTOs/                     # Data Transfer Objects (Request / Response Contracts)
 │   ├── Auth/
 │   ├── Places/

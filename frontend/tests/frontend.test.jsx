@@ -11,6 +11,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { readFilters, placeQuery, updateSortOrders } from "../src/features/places/usePlaceFilters";
+import { googleMapsAction } from "../src/features/places/placeSources";
 import { pageWindow, Pagination } from "../src/shared/ui/Pagination";
 import { useResource } from "../src/shared/hooks/useResource";
 import { ApiError, query, request, setAccessToken } from "../src/shared/api/http";
@@ -51,6 +52,22 @@ afterEach(() => {
 });
 
 describe("URL filters and pagination regression", () => {
+  it("opens directions for exact map destinations and searches by name otherwise", () => {
+    const place = { name: "Quán cơm", address: "KTX Khu B" };
+    const byCoordinates = googleMapsAction({ ...place, latitude: 10.8, longitude: 106.8 });
+    expect(byCoordinates.label).toBe("Chỉ đường");
+    expect(new URL(byCoordinates.href).searchParams.get("destination")).toBe("10.8,106.8");
+    const byPlaceId = googleMapsAction({
+      ...place, googleMapsUrl: "https://www.google.com/maps/search/?api=1&query=Com&query_place_id=ChIJExample",
+    });
+    expect(byPlaceId.label).toBe("Chỉ đường");
+    expect(new URL(byPlaceId.href).searchParams.get("destination_place_id")).toBe("ChIJExample");
+    const fallback = googleMapsAction(place);
+    expect(fallback.label).toBe("Tìm trên Google Maps");
+    expect(new URL(fallback.href).searchParams.get("query")).toBe("Quán cơm, KTX Khu B");
+    expect(googleMapsAction({ ...place, googleMapsUrl: "https://maps.app.goo.gl/example" }).label)
+      .toBe("Xem trên Google Maps");
+  });
   it("maps budgets and server parameter names without matching formatted price strings", () => {
     const filters = readFilters(
       new URLSearchParams("q=cơm&area=2&budget=30to50&page=4&sort=price_asc"),
@@ -274,6 +291,8 @@ describe("Explore integration with test-only API fixtures", () => {
         if (url.includes("/areas")) return response([]);
         if (url.includes("/categories")) return response([]);
         if (failed) return new Response("Unavailable", { status: 503 });
+        if (url.includes("/reviews/featured")) return response([]);
+        if (url.includes("/places/slug/")) return response({ ...place, menuItems: [] });
         return response({
           items,
           pageIndex: 1,
@@ -297,7 +316,8 @@ describe("Explore integration with test-only API fixtures", () => {
   }
   it("shows one filtered restaurant with no stale three-page controls", async () => {
     mount("cơm", [place], 1);
-    await screen.findByRole("heading", { name: place.name });
+    const results = screen.getByRole("region", { name: "Danh sách quán" });
+    await within(results).findByRole("heading", { name: place.name });
     expect(screen.queryByRole("navigation", { name: "Phân trang" })).toBeNull();
     expect(
       screen.getByText("Trang 1 / 1 · Hiển thị 1 / 1 quán"),
@@ -306,23 +326,23 @@ describe("Explore integration with test-only API fixtures", () => {
   it("gives illustrative places the standard card layout with an illustrative price", async () => {
     const cover = "/images/catalog-food/com-tam-bep-soi.jpg";
     mount("", [{ ...place, isDemo: true, coverImageUrl: cover, reviewCount: 0 }], 1);
-    const heading = await screen.findByRole("heading", { name: place.name });
+    const results = screen.getByRole("region", { name: "Danh sách quán" });
+    const heading = await within(results).findByRole("heading", { name: place.name });
     const card = heading.closest("article");
     if (!card) throw new Error("Demo restaurant card is missing.");
     expect(within(card).queryByText("Quán demo", { exact: true })).toBeNull();
-    expect(within(card).getByText(/[23] đánh giá · [23] tự động/)).not.toBeNull();
+    expect(within(card).getByText("Chưa có đánh giá")).not.toBeNull();
     expect(card.querySelector("img")?.getAttribute("src")).toBe(cover);
     expect(within(card).queryByText("Ảnh minh họa", { exact: true })).toBeNull();
     expect(screen.getByText("Giá minh họa")).not.toBeNull();
   });
-  it("shows a demo menu and automatic cards without requesting community reviews or directions", async () => {
+  it("shows a legacy demo menu and an empty sample review section without directions", async () => {
     const fetcher = vi.fn(async (path) => {
-      if (path.includes("/review-reactions/")) return response({ mine: null, counts: {} });
+      if (path.includes("/reviews/place/")) return response({ items: [], pageIndex: 1, totalPages: 0, totalCount: 0 });
       return response({
         ...place,
         isDemo: true,
         menuItems: [{ id: 1, name: "Cơm sườn", price: 32000 }],
-        recentReviews: [],
       });
     });
     vi.stubGlobal("fetch", fetcher);
@@ -337,9 +357,9 @@ describe("Explore integration with test-only API fixtures", () => {
     expect(screen.getByText(/Thông tin địa điểm và thực đơn.*minh họa/)).not.toBeNull();
     expect(screen.getByText("Cơm sườn")).not.toBeNull();
     expect(screen.queryByRole("link", { name: /Google Maps/ })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Đánh giá từ cộng đồng" })).toBeNull();
-    expect(screen.getAllByText("Đánh giá tự động · Hư cấu").length).toBeGreaterThanOrEqual(2);
-    expect(fetcher.mock.calls.some(([path]) => path.includes("/reviews/place/"))).toBe(false);
+    expect(await screen.findByText("Quán chưa có đánh giá mẫu.")).not.toBeNull();
+    expect(screen.queryByRole("heading", { name: "Viết đánh giá của bạn" })).toBeNull();
+    expect(screen.queryByText("Đánh giá tự động · Hư cấu")).toBeNull();
   });
   it("shows a real empty state and no stale next-page button", async () => {
     mount("nothing", [], 0);
@@ -348,8 +368,9 @@ describe("Explore integration with test-only API fixtures", () => {
   });
   it("shows an API failure instead of silently switching to fabricated restaurants", async () => {
     mount("", [], 0, true);
-    await screen.findByRole("heading", { name: "Chưa tải được dữ liệu" });
+    const results = screen.getByRole("region", { name: "Danh sách quán" });
+    await within(results).findByRole("heading", { name: "Chưa tải được dữ liệu" });
     expect(screen.queryByRole("heading", { name: place.name })).toBeNull();
-    expect(screen.getByRole("button", { name: "Thử lại" })).not.toBeNull();
+    expect(within(results).getByRole("button", { name: "Thử lại" })).not.toBeNull();
   });
 });

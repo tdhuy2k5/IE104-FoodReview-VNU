@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Link, Route, Routes } from "react-router-dom";
 import { MainLayout } from "./MainLayout";
 import { ExplorePage } from "../pages/ExplorePage";
+import { HomePage } from "../pages/HomePage";
 import { EmptyState } from "../shared/ui/States";
 const Detail = lazy(() =>
   import("../pages/PlaceDetailPage").then((m) => ({
@@ -37,11 +38,8 @@ export function App() {
     >
       <Routes>
         <Route element={<MainLayout />}>
-          <Route path="/" element={<ExplorePage key="home" />} />
-          <Route
-            path="/dia-diem"
-            element={<ExplorePage key="places" mapMode />}
-          />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/dia-diem" element={<ExplorePage />} />
           <Route path="/quan/:slug" element={<Detail />} />
           <Route path="/cong-dong" element={<Community />} />
           <Route path="/lien-he" element={<Contact />} />

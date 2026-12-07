@@ -25,6 +25,7 @@ public class SemanticPlaceResult
     public string? GoogleMapsUrl { get; set; }
     public double SimilarityScore { get; set; }
     public string MatchedContext { get; set; } = string.Empty;
+    public List<MenuItemDto> MenuItems { get; set; } = new();
     public List<string> HighlightReviews { get; set; } = new();
 }
 

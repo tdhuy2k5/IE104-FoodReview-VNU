@@ -27,10 +27,5 @@ public class User
     public UserStatus Status { get; set; } = UserStatus.Active;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-
-    // Navigation properties
-    public ICollection<Review> Reviews { get; set; } = new List<Review>();
-    public ICollection<Favorite> Favorites { get; set; } = new List<Favorite>();
-    public ICollection<Report> SubmittedReports { get; set; } = new List<Report>();
 }
 

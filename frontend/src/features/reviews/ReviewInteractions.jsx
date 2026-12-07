@@ -22,7 +22,7 @@ const reactions = [
   { id: "angry", emoji: "😠", label: "Phẫn nộ" },
 ];
 
-const reactionChanged = "foodreview:reaction-changed";
+export const reactionChanged = "foodreview:reaction-changed";
 
 export function ReviewInteractions(target) {
   const { reviewId, authorId, showReplies } = target;
@@ -192,11 +192,7 @@ export function ReviewInteractions(target) {
             setBusy(true);
             setError("");
             try {
-              if (typeof reviewId === "string") {
-                await reportsApi.reportAutomatic(reviewId, Number(reason), description.trim());
-              } else {
-                await reportsApi.report(reviewId, Number(reason), description.trim());
-              }
+              await reportsApi.report(reviewId, Number(reason), description.trim());
               notify("Đã gửi báo cáo đến quản trị viên.");
               setReporting(false);
               setReason("0");

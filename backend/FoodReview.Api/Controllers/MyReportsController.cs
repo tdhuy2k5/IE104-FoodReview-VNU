@@ -27,18 +27,4 @@ public class MyReportsController(ReportService reports) : ControllerBase
         return Ok(new ApiResponse<PagedResult<MyReportDto>>(true, "Đã tải báo cáo của bạn.", result));
     }
 
-    [HttpPost("automatic/{target}")]
-    public async Task<ActionResult<ApiResponse<int>>> ReportAutomatic(string target, AutomaticReportRequest request)
-    {
-        if (CurrentUserId is not int userId)
-            return Unauthorized();
-
-        var (found, id) = await reports.CreateAutomaticAsync(target, userId, request);
-        if (!found)
-            return NotFound(new ApiResponse<int>(false, "Không tìm thấy đánh giá tự động."));
-
-        return id.HasValue
-            ? StatusCode(201, new ApiResponse<int>(true, "Đã gửi báo cáo.", id.Value))
-            : StatusCode(403, new ApiResponse<int>(false, "Tài khoản không thể gửi báo cáo."));
-    }
 }

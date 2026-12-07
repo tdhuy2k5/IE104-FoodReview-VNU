@@ -106,6 +106,9 @@ public class GeminiService : IGeminiService
                 maxOutputTokens = 1024
             }
         };
+        using var generationCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        generationCts.CancelAfter(TimeSpan.FromSeconds(18));
+        var generationToken = generationCts.Token;
 
         try
         {
@@ -116,25 +119,25 @@ public class GeminiService : IGeminiService
                 retryRequest.Headers.Add("x-goog-api-key", ApiKey);
                 retryRequest.Content = JsonContent.Create(payload);
 
-                using var response = await _httpClient.SendAsync(retryRequest, ct);
+                using var response = await _httpClient.SendAsync(retryRequest, generationToken);
                 if (response.StatusCode is System.Net.HttpStatusCode.TooManyRequests or System.Net.HttpStatusCode.ServiceUnavailable
                     && attempt < 2)
                 {
                     var delay = GetRetryDelay(response, attempt);
                     _logger.LogInformation("Gemini Chat API returned {Status}; retrying in {DelayMs} ms (attempt {Attempt}/3).",
                         response.StatusCode, delay.TotalMilliseconds, attempt + 1);
-                    await Task.Delay(delay, ct);
+                    await Task.Delay(delay, generationToken);
                     continue;
                 }
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    var err = await response.Content.ReadAsStringAsync(ct);
+                    var err = await response.Content.ReadAsStringAsync(generationToken);
                     _logger.LogWarning("Gemini Chat API returned {Status}: {Error}", response.StatusCode, err);
                     return "Xin lỗi, dịch vụ AI đang bận hoặc gặp sự cố kết nối. Bạn vui lòng thử lại sau.";
                 }
 
-                using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+                using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(generationToken), cancellationToken: generationToken);
                 if (doc.RootElement.TryGetProperty("candidates", out var candidates) && candidates.GetArrayLength() > 0)
                 {
                     var first = candidates[0];
@@ -143,7 +146,14 @@ public class GeminiService : IGeminiService
                         parts.GetArrayLength() > 0 &&
                         parts[0].TryGetProperty("text", out var textProp))
                     {
-                        return textProp.GetString() ?? string.Empty;
+                        var answer = textProp.GetString() ?? string.Empty;
+                        if (first.TryGetProperty("finishReason", out var finishReason) &&
+                            finishReason.GetString() == "MAX_TOKENS")
+                        {
+                            _logger.LogWarning("Gemini Chat API reached the output token limit; using the data-based fallback reply.");
+                            return string.Empty;
+                        }
+                        return answer;
                     }
                 }
 
@@ -151,6 +161,11 @@ public class GeminiService : IGeminiService
             }
 
             return "Xin lỗi, dịch vụ AI đang bận hoặc gặp sự cố kết nối. Bạn vui lòng thử lại sau.";
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            _logger.LogWarning("Gemini Chat API exceeded the 18-second response budget.");
+            return "Xin lỗi, dịch vụ AI đang phản hồi chậm. Bạn thử lại nhé.";
         }
         catch (Exception ex)
         {

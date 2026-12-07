@@ -2,18 +2,13 @@ import { useId, useState } from "react";
 import { useResource } from "../../shared/hooks/useResource";
 import { placesApi } from "../places/placesApi";
 import { ErrorState } from "../../shared/ui/States";
+import { Select } from "../../shared/ui/Select";
 import { ReviewForm } from "../reviews/ReviewForm";
 
 async function loadReviewablePlaces(signal) {
-  const places = new Map();
-  for (let page = 1; ; page++) {
-    const result = await placesApi.places({ PageIndex: page, PageSize: 100 }, signal);
-    for (const place of result.items) {
-      if (!place.isDemo && place.status === 1) places.set(place.id, place);
-    }
-    if (page >= result.totalPages) break;
-  }
-  return [...places.values()].sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  const places = await placesApi.allPlaces(signal);
+  return places.filter((place) => !place.isDemo && place.status === 1)
+    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
 }
 
 export function AccountReviewComposer({ onSaved }) {
@@ -38,13 +33,16 @@ export function AccountReviewComposer({ onSaved }) {
         <ErrorState error={places.error} onRetry={places.retry} />
       ) : places.data?.length ? (
         <>
-          <label className="field">
-            Quán bạn muốn đánh giá
-            <select
-              value={placeId ?? ""}
+          <div className="field">
+            <span>Quán bạn muốn đánh giá</span>
+            <Select
+              label="Quán bạn muốn đánh giá"
+              value={String(placeId ?? "")}
               disabled={busy}
-              onChange={(event) => {
-                const nextId = Number(event.target.value) || undefined;
+              inline
+              onChange={(value) => {
+                const nextId = value ? Number(value) : undefined;
+                if (nextId === placeId) return;
                 if (dirty && !window.confirm("Đổi quán và bỏ đánh giá đang viết?"))
                   return;
                 setDirty(false);
@@ -54,11 +52,11 @@ export function AccountReviewComposer({ onSaved }) {
               <option value="">Chọn quán</option>
               {places.data.map((place) => (
                 <option key={place.id} value={place.id}>
-                  {place.name} · {place.areaName}
+                  {place.areaName ? `${place.name} · ${place.areaName}` : place.name}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </div>
           {placeId !== undefined && (
             <ReviewForm
               key={placeId}

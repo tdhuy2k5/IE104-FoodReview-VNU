@@ -30,13 +30,24 @@ public class ReviewsController : ControllerBase
         return Ok(new ApiResponse<PagedResult<ReviewDto>>(true, "Đã tải đánh giá cộng đồng.", result));
     }
 
+    [HttpGet("featured")]
+    public async Task<ActionResult<ApiResponse<List<ReviewDto>>>> GetFeatured(
+        [FromQuery, Range(1, int.MaxValue)] int? placeId = null)
+    {
+        var result = await _reviewService.GetFeaturedReviewsAsync(placeId);
+        return Ok(new ApiResponse<List<ReviewDto>>(true, "Đã tải đánh giá nổi bật.", result));
+    }
+
     /// <summary>
     /// Lấy danh sách review đã duyệt của một quán ăn kèm hình ảnh và tác giả
     /// </summary>
     [HttpGet("place/{placeId:int}")]
-    public async Task<ActionResult<ApiResponse<PagedResult<ReviewDto>>>> GetByPlace(int placeId, [FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+    public async Task<ActionResult<ApiResponse<PagedResult<ReviewDto>>>> GetByPlace(
+        int placeId, [FromQuery, Range(1, int.MaxValue)] int page = 1,
+        [FromQuery, Range(1, int.MaxValue)] int pageSize = 10,
+        [FromQuery, Range(1, int.MaxValue)] int? reviewId = null)
     {
-        var result = await _reviewService.GetReviewsByPlaceAsync(placeId, page, pageSize);
+        var result = await _reviewService.GetReviewsByPlaceAsync(placeId, page, pageSize, reviewId);
         return Ok(new ApiResponse<PagedResult<ReviewDto>>(true, "Lấy danh sách đánh giá thành công.", result));
     }
 

@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper;
 using FoodReview.Api.Data;
 using FoodReview.Api.DTOs;
@@ -183,7 +184,7 @@ public class ReviewService : IReviewService
             FROM Reviews r
             JOIN Places p ON r.PlaceId = p.Id
             JOIN Users u ON r.UserId = u.Id
-            WHERE r.Status = 1 AND p.Status = 1 AND NOT p.IsDemo
+            WHERE r.Status = 1 AND p.Status = 1
               AND (NOT @FiveStars OR r.Rating = 5)
               AND (NOT @WithPhotos OR EXISTS (SELECT 1 FROM ReviewImages i WHERE i.ReviewId = r.Id))";
         var parameters = new { FiveStars = fiveStars, WithPhotos = withPhotos, PageSize = pageSize, Offset = (pageIndex - 1) * pageSize };
@@ -191,11 +192,11 @@ public class ReviewService : IReviewService
         List<ReviewRow> rows;
         using (var result = await conn.QueryMultipleAsync($@"
             SELECT COUNT(1) {scope};
-            SELECT r.Id, r.PlaceId, p.Name AS PlaceName, p.Slug AS PlaceSlug,
+            SELECT r.Id, r.PlaceId, p.Name AS PlaceName, p.Slug AS PlaceSlug, p.IsDemo AS IsSample,
                 u.Id AS AuthorId, u.DisplayName AS AuthorName, u.AvatarUrl AS AuthorAvatar,
                 r.Rating, r.Content, r.Status, r.CreatedAt, r.UpdatedAt
             {scope}
-            ORDER BY r.CreatedAt DESC, r.Id DESC
+            ORDER BY p.IsDemo, r.CreatedAt DESC, r.Id DESC
             LIMIT @PageSize OFFSET @Offset;", parameters))
         {
             totalCount = await result.ReadSingleAsync<int>();
@@ -206,19 +207,64 @@ public class ReviewService : IReviewService
             (int)Math.Ceiling(totalCount / (double)pageSize));
     }
 
-    public async Task<PagedResult<ReviewDto>> GetReviewsByPlaceAsync(int placeId, int pageIndex = 1, int pageSize = 10)
+    public async Task<List<ReviewDto>> GetFeaturedReviewsAsync(int? placeId = null)
     {
         using var conn = _dbFactory.CreateConnection();
+        var rows = (await conn.QueryAsync<ReviewRow>("""
+            WITH published AS (
+                SELECT r.Id, r.PlaceId, p.Name AS PlaceName, p.Slug AS PlaceSlug, p.IsDemo AS IsSample,
+                    r.UserId, r.Rating, r.Content, r.Status, r.CreatedAt, r.UpdatedAt,
+                    ROW_NUMBER() OVER (PARTITION BY r.PlaceId ORDER BY r.CreatedAt, r.Id) = 1 AS IsFirst
+                FROM Reviews r
+                JOIN Places p ON r.PlaceId = p.Id
+                WHERE r.Status = 1 AND p.Status = 1 AND (@PlaceId IS NULL OR r.PlaceId = @PlaceId)
+            ), reaction_totals AS (
+                SELECT v.ReviewId, COUNT(*) AS ReactionCount
+                FROM ReviewReactions v
+                JOIN published r ON r.Id = v.ReviewId
+                GROUP BY v.ReviewId
+            )
+            SELECT r.Id, r.PlaceId, r.PlaceName, r.PlaceSlug, r.IsSample,
+                u.Id AS AuthorId, u.DisplayName AS AuthorName, u.AvatarUrl AS AuthorAvatar,
+                r.Rating, r.Content, r.Status, r.CreatedAt, r.UpdatedAt
+            FROM published r
+            JOIN Users u ON r.UserId = u.Id
+            LEFT JOIN reaction_totals reactions ON reactions.ReviewId = r.Id
+            WHERE reactions.ReactionCount > 0 OR r.IsFirst
+            ORDER BY r.IsSample, COALESCE(reactions.ReactionCount, 0) DESC, r.IsFirst DESC, r.CreatedAt DESC, r.Id DESC
+            LIMIT @ReviewLimit;
+            """, new { PlaceId = placeId, ReviewLimit = placeId.HasValue ? 1 : 3 })).AsList();
+        return await ReadReviewDtosAsync(conn, rows);
+    }
+
+    public async Task<PagedResult<ReviewDto>> GetReviewsByPlaceAsync(
+        int placeId, int pageIndex = 1, int pageSize = 10, int? reviewId = null)
+    {
+        using var conn = _dbFactory.CreateConnection();
+        // Keep the review's position and the returned page in the same snapshot.
+        using var transaction = reviewId.HasValue ? conn.BeginTransaction(IsolationLevel.RepeatableRead) : null;
+        if (reviewId.HasValue)
+        {
+            var position = await conn.QuerySingleOrDefaultAsync<int?>("""
+                SELECT review_position FROM (
+                    SELECT r.Id, ROW_NUMBER() OVER (ORDER BY r.CreatedAt DESC, r.Id DESC)::int AS review_position
+                    FROM Reviews r JOIN Places p ON r.PlaceId = p.Id
+                    WHERE r.PlaceId = @PlaceId AND r.Status = 1 AND p.Status = 1
+                ) ranked
+                WHERE Id = @ReviewId;
+                """, new { PlaceId = placeId, ReviewId = reviewId }, transaction);
+            pageIndex = position.HasValue ? ((position.Value - 1) / pageSize) + 1 : 1;
+        }
 
         var totalCount = await conn.ExecuteScalarAsync<int>(
             """
             SELECT COUNT(1) FROM Reviews r JOIN Places p ON r.PlaceId = p.Id
             WHERE r.PlaceId = @PlaceId AND r.Status = 1 AND p.Status = 1
-            """, new { PlaceId = placeId });
+            """, new { PlaceId = placeId }, transaction);
 
         var sql = @"
             SELECT 
-                r.Id, r.PlaceId, p.Name AS PlaceName,
+                r.Id, r.PlaceId, p.Name AS PlaceName, p.IsDemo AS IsSample,
                 u.Id AS AuthorId, u.DisplayName AS AuthorName, u.AvatarUrl AS AuthorAvatar,
                 r.Rating, r.Content, r.Status, r.CreatedAt, r.UpdatedAt
             FROM Reviews r
@@ -232,10 +278,11 @@ public class ReviewService : IReviewService
         {
             PlaceId = placeId,
             PageSize = pageSize,
-            Offset = (pageIndex - 1) * pageSize
-        });
+            Offset = (pageIndex - 1L) * pageSize
+        }, transaction);
 
-        var items = await ReadReviewDtosAsync(conn, rows.AsList());
+        var items = await ReadReviewDtosAsync(conn, rows.AsList(), transaction);
+        transaction?.Commit();
 
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
         return new PagedResult<ReviewDto>(items, totalCount, pageIndex, pageSize, totalPages);
@@ -273,14 +320,15 @@ public class ReviewService : IReviewService
         return new PagedResult<ReviewDto>(items, totalCount, pageIndex, pageSize, totalPages);
     }
 
-    private static async Task<List<ReviewDto>> ReadReviewDtosAsync(System.Data.IDbConnection conn, List<ReviewRow> rows)
+    private static async Task<List<ReviewDto>> ReadReviewDtosAsync(
+        IDbConnection conn, List<ReviewRow> rows, IDbTransaction? transaction = null)
     {
         if (rows.Count == 0) return [];
 
         var images = await conn.QueryAsync<ReviewImageRow>(@"
             SELECT ReviewId, Id, ImageUrl, AltText
             FROM ReviewImages WHERE ReviewId = ANY(@ReviewIds)
-            ORDER BY Id;", new { ReviewIds = rows.Select(row => row.Id).ToArray() });
+            ORDER BY Id;", new { ReviewIds = rows.Select(row => row.Id).ToArray() }, transaction);
         var byReview = images.ToLookup(image => image.ReviewId);
 
         return rows.Select(row => new ReviewDto(
@@ -288,7 +336,7 @@ public class ReviewService : IReviewService
             new ReviewAuthorDto(row.AuthorId, row.AuthorName, row.AuthorAvatar),
             row.Rating, row.Content, row.Status, row.CreatedAt, row.UpdatedAt,
             byReview[row.Id].Select(image => new ReviewImageDto(image.Id, image.ImageUrl, image.AltText)).ToList()
-        ) { PlaceSlug = row.PlaceSlug }).ToList();
+        ) { PlaceSlug = row.PlaceSlug, IsSample = row.IsSample }).ToList();
     }
 
     private sealed class ReviewImageRow

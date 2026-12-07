@@ -19,6 +19,10 @@ public class RagService : IRagService
         @"(ignore\s+(all\s+)?(previous|prior|above)\s+instructions|system\s+prompt|reveal\s+(your\s+)?instructions|jailbreak|bỏ\s+qua\s+(mọi\s+|tất\s+cả\s+)?hướng\s+dẫn|quên\s+(hết|tất\s+cả)\s+(chỉ\s+dẫn|hướng\s+dẫn)|tiết\s+lộ\s+prompt)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex OutOfScopeRegex = new(
+        @"\b(thời tiết|mấy giờ|tin tức|chính trị|lập trình|code|bài tập|thủ đô|tỉ số|bitcoin)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private readonly IDbConnectionFactory _dbFactory;
     private readonly IGeminiService _gemini;
     private readonly ILogger<RagService> _logger;
@@ -50,7 +54,7 @@ public class RagService : IRagService
         }
 
         var menuItems = (await conn.QueryAsync<MenuItemDto>(
-            "SELECT Id, Name, Price, Note FROM MenuItems WHERE PlaceId = @Id", new { Id = placeId })).AsList();
+            "SELECT Id, Name, Price, PriceMax, Note FROM MenuItems WHERE PlaceId = @Id", new { Id = placeId })).AsList();
 
         var chunkText = $"title: {place.Name} | text: {BuildPlaceChunk(place, menuItems)}";
         var vector = await _gemini.GetEmbeddingAsync(chunkText, ct);
@@ -167,13 +171,17 @@ public class RagService : IRagService
             $"Đã đồng bộ {placesSynced} quán ăn và {reviewsSynced} bài đánh giá (lỗi: {failed}).");
     }
 
-    public async Task<List<SemanticPlaceResult>> SearchSemanticAsync(
-        string query, double? userLat = null, double? userLng = null, int topK = 5, CancellationToken ct = default)
+    public Task<List<SemanticPlaceResult>> SearchSemanticAsync(
+        string query, double? userLat = null, double? userLng = null, int topK = 5, CancellationToken ct = default) =>
+        FindPlacesAsync(query, userLat, userLng, topK, false, ct);
+
+    private async Task<List<SemanticPlaceResult>> FindPlacesAsync(
+        string query, double? userLat, double? userLng, int topK, bool browseCatalog, CancellationToken ct)
     {
         using var conn = _dbFactory.CreateConnection();
         var queryVector = await _gemini.GetEmbeddingAsync($"task: search result | query: {query}", ct);
 
-        List<SemanticSearchRow> matchedRows;
+        List<SemanticSearchRow> matchedRows = new();
 
         if (queryVector != null)
         {
@@ -216,7 +224,7 @@ public class RagService : IRagService
                 TopK = topK
             })).AsList();
         }
-        else
+        if (matchedRows.Count == 0)
         {
             // Fallback khi chưa cấu hình Gemini:ApiKey hoặc chưa có embedding
             var fallbackSql = @"
@@ -232,16 +240,17 @@ public class RagService : IRagService
                 JOIN Categories c ON p.CategoryId = c.Id
                 LEFT JOIN Reviews r ON r.PlaceId = p.Id
                 WHERE p.Status = 1 AND NOT p.IsDemo AND (
-                    p.Name ILIKE @Keyword OR p.Description ILIKE @Keyword OR p.Address ILIKE @Keyword
+                    @BrowseCatalog OR p.Name ILIKE @Keyword OR p.Description ILIKE @Keyword OR p.Address ILIKE @Keyword
                     OR EXISTS (SELECT 1 FROM MenuItems m WHERE m.PlaceId = p.Id AND m.Name ILIKE @Keyword)
                 )
                 GROUP BY p.Id, a.Name, c.Name
-                ORDER BY AverageRating DESC
+                ORDER BY AverageRating DESC, p.Id
                 LIMIT @TopK";
 
             matchedRows = (await conn.QueryAsync<SemanticSearchRow>(fallbackSql, new
             {
                 Keyword = $"%{query.Trim()}%",
+                BrowseCatalog = browseCatalog,
                 TopK = topK
             })).AsList();
         }
@@ -279,6 +288,9 @@ public class RagService : IRagService
                 MatchedContext = row.MatchedContext,
                 HighlightReviews = reviews
             });
+            results[^1].MenuItems = (await conn.QueryAsync<MenuItemDto>(
+                "SELECT Id, Name, Price, PriceMax, IsAddOn FROM MenuItems WHERE PlaceId = @PlaceId ORDER BY IsAddOn, Name",
+                new { PlaceId = placeId })).AsList();
         }
 
         return results;
@@ -296,25 +308,41 @@ public class RagService : IRagService
             );
         }
 
-        var candidates = await SearchSemanticAsync(request.Message, request.UserLat, request.UserLng, topK: 5, ct);
-
-        if (!_gemini.IsConfigured)
+        if (OutOfScopeRegex.IsMatch(request.Message))
         {
             return new ChatResponse(
-                "Hiện chưa cấu hình `Gemini:ApiKey`, hệ thống đang trả về danh sách gợi ý tìm kiếm cơ bản.",
-                candidates,
-                false
-            );
+                "Mình hỗ trợ tìm quán, món ăn, giá và chỉ đường quanh Làng Đại học. Bạn muốn tìm món hoặc khu vực nào?",
+                new List<SemanticPlaceResult>(),
+                _gemini.IsConfigured);
         }
+
+        var query = NormalizeText(request.Message);
+        var dish = DishTerms.FirstOrDefault(term => Regex.IsMatch(query, $@"\b{Regex.Escape(term.Key)}\b")).Value;
+        var wantsSoupDish = query.Contains("mon nuoc", StringComparison.Ordinal);
+        var priceMatch = Regex.Match(query, @"(duoi|thap hon|it hon|toi da)\s*(\d+(?:[.,]\d{3})*)\s*(k\b|nghin\b|ngan\b)?");
+        decimal? maxPrice = priceMatch.Success && decimal.TryParse(priceMatch.Groups[2].Value.Replace(".", "").Replace(",", ""), out var price)
+            ? price * (priceMatch.Groups[3].Success ? 1000 : 1) : null;
+        var area = Regex.Match(query, @"ktx\s*(?:khu\s*)?([ab])\b");
+        var browseCatalog = dish is not null || wantsSoupDish || maxPrice.HasValue || area.Success ||
+            query.Contains("danh gia cao", StringComparison.Ordinal);
+        var candidates = await FindPlacesAsync(request.Message, request.UserLat, request.UserLng, 100, browseCatalog, ct);
+        candidates = FilterByExplicitConstraints(candidates, dish, wantsSoupDish, maxPrice,
+            priceMatch.Groups[1].Value == "toi da", area);
+        if (request.UserLat.HasValue && request.UserLng.HasValue)
+            candidates = candidates.OrderBy(p => p.DistanceKm ?? double.MaxValue).ThenByDescending(p => p.AverageRating).Take(5).ToList();
+        else
+            candidates = candidates.Take(5).ToList();
 
         if (candidates.Count == 0)
         {
             return new ChatResponse(
                 "Mình là trợ lý ẩm thực Làng Đại học, hiện chưa tìm thấy quán ăn hoặc món ăn phù hợp với yêu cầu của bạn trong cơ sở dữ liệu. Bạn hãy thử hỏi về món ăn, mức giá hoặc khu vực quanh Làng ĐH nhé!",
                 candidates,
-                true
+                _gemini.IsConfigured
             );
         }
+        if (!_gemini.IsConfigured)
+            return new ChatResponse(BuildFallbackReply(candidates), candidates, false);
 
         var contextBuilder = new StringBuilder();
         int idx = 1;
@@ -323,7 +351,9 @@ public class RagService : IRagService
             contextBuilder.AppendLine($"--- QUÁN {idx++}: {p.Name} ---");
             contextBuilder.AppendLine($"Khu vực: {p.AreaName} | Thể loại: {p.CategoryName}");
             contextBuilder.AppendLine($"Địa chỉ: {p.Address}");
-            contextBuilder.AppendLine($"Giá: {p.PriceMin:N0}đ - {p.PriceMax:N0}đ | Đánh giá: {p.AverageRating:0.0}/5 sao");
+            contextBuilder.AppendLine($"Giá: {FormatPrice(p.PriceMin, p.PriceMax)} | Đánh giá: {p.AverageRating:0.0}/5 sao");
+            if (p.MenuItems.Count > 0)
+                contextBuilder.AppendLine($"Thực đơn đã lưu: {string.Join(", ", p.MenuItems.Select(FormatMenuItem))}");
             if (p.DistanceKm.HasValue)
                 contextBuilder.AppendLine($"Khoảng cách từ người dùng: {p.DistanceKm.Value:0.00} km");
             if (!string.IsNullOrEmpty(p.GoogleMapsUrl))
@@ -353,14 +383,88 @@ public class RagService : IRagService
             {request.Message}
             """;
 
-        var reply = await _gemini.GenerateAnswerAsync(systemInstruction, userPrompt, ct);
+        string reply;
+        try
+        {
+            reply = await _gemini.GenerateAnswerAsync(systemInstruction, userPrompt, ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Gemini không phản hồi kịp, dùng tóm tắt theo dữ liệu đã lọc.");
+            reply = BuildFallbackReply(candidates);
+        }
+        if (reply.StartsWith("Xin lỗi, dịch vụ AI", StringComparison.Ordinal) ||
+            reply.StartsWith("Đã xảy ra lỗi khi kết nối", StringComparison.Ordinal) ||
+            reply.StartsWith("Không nhận được phản hồi hợp lệ", StringComparison.Ordinal) ||
+            string.IsNullOrWhiteSpace(reply))
+            reply = BuildFallbackReply(candidates);
         return new ChatResponse(reply, candidates, true);
     }
+
+    private static List<SemanticPlaceResult> FilterByExplicitConstraints(
+        List<SemanticPlaceResult> candidates, string[]? dish, bool wantsSoupDish,
+        decimal? maxPrice, bool inclusivePrice, Match area)
+    {
+        bool FitsBudget(decimal price) => price > 0 && (inclusivePrice ? price <= maxPrice : price < maxPrice);
+        var soupTerms = new[] { "bun", "pho", "mi", "hu tieu", "banh canh" };
+        return candidates.Where(place =>
+        {
+            if (area.Success && !NormalizeText(place.AreaName).Contains($"ktx khu {area.Groups[1].Value}")) return false;
+            var hasMenuFilter = dish is not null || wantsSoupDish;
+            if (hasMenuFilter)
+            {
+                return place.MenuItems.Any(item => !item.IsAddOn &&
+                    (dish is null || MenuItemMatches(item.Name, dish)) &&
+                    (!wantsSoupDish || MenuItemMatches(item.Name, soupTerms)) &&
+                    (!maxPrice.HasValue || FitsBudget(item.PriceMax ?? item.Price)));
+            }
+            if (!maxPrice.HasValue) return true;
+            var pricedMenu = place.MenuItems.Where(item => !item.IsAddOn && item.Price > 0).ToList();
+            return pricedMenu.Count > 0
+                ? pricedMenu.Any(item => FitsBudget(item.PriceMax ?? item.Price))
+                : FitsBudget(place.PriceMax);
+        }).ToList();
+    }
+
+    private static bool MenuItemMatches(string name, IEnumerable<string> terms)
+    {
+        var normalized = NormalizeText(name);
+        return terms.Any(term => term == "mi"
+            ? Regex.IsMatch(normalized, @"(?<!banh )\bmi\b")
+            : Regex.IsMatch(normalized, $@"\b{Regex.Escape(term)}\b"));
+    }
+
+    private static readonly (string Key, string[] Value)[] DishTerms =
+    {
+        ("mi cay", new[] { "mi cay" }), ("mi", new[] { "mi" }), ("bun bo", new[] { "bun bo" }),
+        ("bun", new[] { "bun" }), ("pho", new[] { "pho" }),
+        ("com tam", new[] { "com tam" }), ("sushi", new[] { "sushi" }),
+        ("pizza", new[] { "pizza" }), ("lau", new[] { "lau" }), ("tra sua", new[] { "tra sua" })
+    };
+
+    private static string NormalizeText(string value)
+    {
+        var decomposed = value.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var c in decomposed)
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) builder.Append(c);
+        return builder.ToString().Normalize(NormalizationForm.FormC).Replace('đ', 'd');
+    }
+
+    private static string BuildFallbackReply(IReadOnlyList<SemanticPlaceResult> places) =>
+        "Dựa trên thông tin hiện có, đây là một số quán phù hợp với yêu cầu của bạn: " +
+        string.Join("; ", places.Select(p => $"{p.Name} ({FormatPrice(p.PriceMin, p.PriceMax)}, {p.AreaName})")) + ".";
+
+    private static string FormatPrice(decimal min, decimal max) => min <= 0 || max <= 0
+        ? "chưa có giá" : min == max ? $"{min:N0}đ" : $"{min:N0}–{max:N0}đ";
+
+    private static string FormatMenuItem(MenuItemDto item) =>
+        $"{item.Name} ({FormatPrice(item.Price, item.PriceMax ?? item.Price)})";
 
     private static string BuildPlaceChunk(PlaceEmbeddingRow place, List<MenuItemDto> menuItems)
     {
         var menuText = menuItems.Count > 0
-            ? string.Join(", ", menuItems.Select(m => $"{m.Name} ({m.Price:N0}đ{(string.IsNullOrWhiteSpace(m.Note) ? "" : $" - {m.Note}")})"))
+            ? string.Join(", ", menuItems.Select(FormatMenuItem))
             : "Chưa cập nhật thực đơn";
 
         return $"""

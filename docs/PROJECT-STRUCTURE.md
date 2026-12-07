@@ -26,7 +26,7 @@ IE104-FoodReview-VNU/
 │       │   ├── IDbConnectionFactory.cs
 │       │   ├── PlaceCatalogSeeder.cs  # Nạp danh mục seed vào PostgreSQL
 │       │   ├── QueryRows.cs
-│       │   └── ReviewTarget.cs  # Tìm đánh giá thật hoặc tự động theo khóa
+│       │   └── ReviewTarget.cs  # Kiểm tra đánh giá công khai theo ID
 │       ├── DTOs/  # Kiểu yêu cầu và kết quả API
 │       │   ├── AreaCategoryDtos.cs
 │       │   ├── AuthDtos.cs
@@ -34,22 +34,14 @@ IE104-FoodReview-VNU/
 │       │   ├── InteractionDtos.cs
 │       │   ├── PlaceDtos.cs
 │       │   ├── RagDtos.cs
-│       │   ├── ReportHistoryDtos.cs  # Dữ liệu lịch sử báo cáo và yêu cầu báo cáo tự động
+│       │   ├── ReportHistoryDtos.cs  # Dữ liệu lịch sử báo cáo
 │       │   ├── ReviewDtos.cs
 │       │   └── ReviewReplyDtos.cs  # Dữ liệu gửi và nhận của phản hồi
 │       ├── Helpers/
 │       │   ├── GeoHelper.cs
 │       │   └── RagBackgroundHelper.cs
-│       ├── Models/  # Mô hình dữ liệu và trạng thái
-│       │   ├── Area.cs
-│       │   ├── Category.cs
+│       ├── Models/  # Tài khoản và trạng thái dùng chung
 │       │   ├── Enums.cs
-│       │   ├── Favorite.cs
-│       │   ├── MenuItem.cs
-│       │   ├── Place.cs
-│       │   ├── Report.cs
-│       │   ├── Review.cs
-│       │   ├── ReviewImage.cs
 │       │   └── User.cs
 │       ├── Properties/
 │       │   └── launchSettings.json
@@ -63,7 +55,7 @@ IE104-FoodReview-VNU/
 │       │   ├── LocalFileStorageService.cs
 │       │   ├── PlaceService.cs  # Lọc, sắp xếp và phân trang danh sách quán
 │       │   ├── RagService.cs
-│       │   ├── ReportService.cs  # Truy vấn lịch sử cá nhân và lưu báo cáo đánh giá tự động
+│       │   ├── ReportService.cs  # Đọc lịch sử báo cáo hiện tại và dữ liệu cũ
 │       │   ├── ReviewReplyService.cs  # Đọc, gửi và xóa phản hồi trong PostgreSQL
 │       │   └── ReviewService.cs  # Đọc, tạo, cập nhật và xóa đánh giá
 │       ├── wwwroot/
@@ -89,16 +81,12 @@ IE104-FoodReview-VNU/
 │   ├── docs/  # Đặc tả, hướng dẫn kỹ thuật và schema PostgreSQL
 │   │   └── assets/
 │   │       └── foodie-review-symbol.png
-│   ├── legacy/  # Bản giao diện gốc để đối chiếu
-│   │   └── code.original.html
 │   ├── public/
 │   │   ├── images/
 │   │   │   ├── catalog-demo/  # Ảnh nhóm dùng cho đường dẫn cũ và kiểm thử
 │   │   │   │   ├── drinks.jpg
-│   │   │   │   ├── hotpot.jpg
 │   │   │   │   ├── noodles.jpg
 │   │   │   │   ├── rice.jpg
-│   │   │   │   ├── snacks.jpg
 │   │   │   │   └── vegetarian.jpg
 │   │   │   ├── catalog-food/  # Ảnh bìa riêng theo slug quán
 │   │   │   │   ├── banh-canh-bo-may.jpg
@@ -157,6 +145,8 @@ IE104-FoodReview-VNU/
 │   ├── src/
 │   │   ├── app/  # Định tuyến và bố cục toàn web
 │   │   │   ├── App.jsx  # Định tuyến React
+│   │   │   ├── HomeStartup.css  # Hiệu ứng màn tải toàn web
+│   │   │   ├── HomeStartup.jsx  # Màn tải khi mở hoặc tải lại một URL
 │   │   │   └── MainLayout.jsx  # Đầu trang, chân trang, menu tài khoản và hộp chat
 │   │   ├── features/  # Mã nguồn theo nghiệp vụ
 │   │   │   ├── account/  # Đăng nhập, hồ sơ, quán đã lưu, đánh giá và báo cáo cá nhân
@@ -172,34 +162,32 @@ IE104-FoodReview-VNU/
 │   │   │   ├── admin/  # Giao diện và API quản trị
 │   │   │   │   ├── adminApi.js  # Hàm gọi REST API của nhóm
 │   │   │   │   ├── AdminDashboard.css  # Bố cục riêng của bảng quản trị
-│   │   │   │   ├── AdminDashboard.jsx  # Điều khiển các mục quản trị và hộp xác nhận
-│   │   │   │   └── adminTypes.js  # Hợp đồng dữ liệu ghi bằng JSDoc
+│   │   │   │   └── AdminDashboard.jsx  # Điều khiển các mục quản trị và hộp xác nhận
 │   │   │   ├── assistant/  # Hộp chat và giao tiếp với API trợ lý
 │   │   │   │   ├── assistantApi.js  # Hàm gọi REST API của nhóm
-│   │   │   │   ├── assistantTypes.js  # Hợp đồng dữ liệu ghi bằng JSDoc
 │   │   │   │   └── FoodAssistant.jsx  # Hộp chat và danh sách quán gợi ý
 │   │   │   ├── contact/  # Form góp ý và hộp thư Admin
 │   │   │   │   ├── contactApi.js  # Hàm gọi REST API của nhóm
 │   │   │   │   ├── ContactForm.jsx  # Nhập và gửi góp ý
 │   │   │   │   ├── ContactInbox.jsx  # Đọc và phân trang góp ý cho Admin
-│   │   │   │   ├── contactTopics.js  # Nhãn chủ đề góp ý dùng chung
-│   │   │   │   └── contactTypes.js  # Hợp đồng dữ liệu ghi bằng JSDoc
+│   │   │   │   └── contactTopics.js  # Nhãn chủ đề góp ý dùng chung
 │   │   │   ├── places/  # Danh sách, thẻ quán, bộ lọc và hình đầu trang
 │   │   │   │   ├── FilterPanel.jsx  # Các điều khiển lọc danh sách quán
 │   │   │   │   ├── FoodStory.css  # Kiểu hiển thị và hoạt ảnh bát mì
 │   │   │   │   ├── FoodStory.jsx  # Minh họa bát mì và lời thoại
+│   │   │   │   ├── FoodStoryBubble.css  # Kiểu của lời thoại quanh tô bún
+│   │   │   │   ├── FoodStoryBubble.jsx  # Lời thoại và ảnh đại diện Mít, Bắp
 │   │   │   │   ├── Hero.jsx  # Khu vực đầu trang chủ
 │   │   │   │   ├── placesApi.js  # Hàm gọi REST API của nhóm
+│   │   │   │   ├── placeSources.js  # Xử lý đường dẫn nguồn và Google Maps
 │   │   │   │   ├── placeTypes.js  # Hợp đồng dữ liệu ghi bằng JSDoc
 │   │   │   │   ├── RestaurantCard.jsx  # Thẻ quán và nút lưu
 │   │   │   │   └── usePlaceFilters.js  # Đồng bộ bộ lọc với URL
-│   │   │   ├── reports/  # API, kiểu dữ liệu và nhãn dùng chung cho báo cáo
+│   │   │   ├── reports/  # API và nhãn dùng chung cho báo cáo
 │   │   │   │   ├── reportLabels.js  # Tên lý do và trạng thái báo cáo
-│   │   │   │   ├── reportsApi.js  # Hàm gọi REST API của nhóm
-│   │   │   │   └── reportTypes.js  # Hợp đồng dữ liệu ghi bằng JSDoc
+│   │   │   │   └── reportsApi.js  # Hàm gọi REST API của nhóm
 │   │   │   └── reviews/  # Đánh giá, ảnh, biểu cảm và phản hồi
-│   │   │       ├── AutomaticReviewCard.jsx  # Thẻ đánh giá tự động có nhãn
-│   │   │       ├── automaticReviews.js  # Sinh nội dung minh họa ổn định theo quán
+│   │   │       ├── FeaturedReviewBook.jsx  # Nội dung và thao tác lật trang sổ tay
 │   │   │       ├── FeaturedReviews.css  # Kiểu hiển thị phần nổi bật
 │   │   │       ├── FeaturedReviews.jsx  # Danh sách đánh giá nổi bật và hộp xem đầy đủ
 │   │   │       ├── ImageUploader.jsx  # Chọn và xem trước ảnh đính kèm
@@ -217,12 +205,12 @@ IE104-FoodReview-VNU/
 │   │   │   ├── AuthPage.jsx  # Màn hình đăng nhập và đăng ký
 │   │   │   ├── CommunityPage.jsx  # Bảng tin và bộ lọc đánh giá
 │   │   │   ├── ContactPage.jsx  # Ghép form, phần hướng dẫn và hộp thư góp ý
-│   │   │   ├── ExplorePage.jsx  # Gợi ý món, bộ lọc và danh sách quán
+│   │   │   ├── ExplorePage.jsx  # Danh sách đầy đủ và bộ lọc tại trang Địa điểm
+│   │   │   ├── HomePage.jsx  # Trang chủ, gợi ý món, sáu quán nổi bật và sổ tay
 │   │   │   ├── InfoPage.jsx  # Thông tin website
 │   │   │   └── PlaceDetailPage.jsx  # Ghép thông tin quán, menu, bản đồ và đánh giá
 │   │   ├── shared/  # Thành phần và tiện ích dùng ở nhiều tính năng
-│   │   │   ├── api/  # Nền HTTP, kiểu phản hồi chung và upload
-│   │   │   │   ├── apiTypes.js  # JSDoc cho phản hồi chuẩn và dữ liệu phân trang
+│   │   │   ├── api/  # Nền HTTP và upload
 │   │   │   │   ├── http.js  # Đính token, gửi HTTP và xử lý lỗi
 │   │   │   │   └── uploadApi.js  # Gửi tệp dưới dạng multipart
 │   │   │   ├── hooks/  # Quản lý tải dữ liệu và chuyển động dùng chung

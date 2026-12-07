@@ -113,21 +113,6 @@ public class AdminController : ControllerBase
     }
 
     /// <summary>
-    /// [Admin] Khóa hoặc mở khóa tài khoản người dùng vi phạm
-    /// </summary>
-    [HttpPut("users/{id:int}/toggle-ban")]
-    public async Task<ActionResult<ApiResponse<bool>>> ToggleBanUser(int id)
-    {
-        var success = await _adminService.ToggleUserBanStatusAsync(id);
-        if (!success)
-        {
-            return NotFound(new ApiResponse<bool>(false, "Không tìm thấy tài khoản người dùng."));
-        }
-
-        return Ok(new ApiResponse<bool>(true, "Đã thay đổi trạng thái tài khoản thành công.", true));
-    }
-
-    /// <summary>
     /// [Admin] Quản lý toàn bộ quán ăn (bao gồm cả quán Nháp, Đã đăng, và Đã ẩn)
     /// </summary>
     [HttpGet("places")]

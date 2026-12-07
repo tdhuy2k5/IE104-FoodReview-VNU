@@ -5,7 +5,6 @@ import { Icon } from "../../shared/ui/Icon";
 import { Photo } from "../../shared/ui/Photo";
 import { priceRange } from "../../shared/format";
 import { useTilt } from "../../shared/hooks/useTilt";
-import { automaticReviewCount } from "../reviews/automaticReviews";
 export function SaveButton({
   place,
   label = false,
@@ -48,16 +47,14 @@ export function SaveButton({
 export function RestaurantCard({
   place,
   priority = false,
-  compact = false,
 }) {
   const location = useLocation();
   const tilt = useTilt(2);
   const url = `/quan/${encodeURIComponent(place.slug)}`;
-  const automaticCount = automaticReviewCount(place.slug);
   const reviewCount = place.reviewCount ?? 0;
   return (
     <article
-      className={`restaurant-card ${compact ? "compact" : ""}`}
+      className="restaurant-card"
       {...tilt}
     >
       <Link
@@ -68,20 +65,20 @@ export function RestaurantCard({
         aria-hidden="true"
       >
         <Photo src={place.coverImageUrl} alt={place.name} priority={priority} />
-        <span className="category-badge">{place.categoryName}</span>
+          <span className="category-badge">{place.isDemo ? "Quán mẫu" : place.categoryName}</span>
       </Link>
       <div className="card-body">
         <div className="card-rating">
           {reviewCount > 0 && (
             <>
               <Icon name="star" size={15} />
-              <strong aria-label={`${place.averageRating.toFixed(1)} sao từ người dùng`}>
+              <strong aria-label={`${place.averageRating.toFixed(1)} sao`}>
                 {place.averageRating.toFixed(1)}
               </strong>
             </>
           )}
           <span>
-            {reviewCount + automaticCount} đánh giá · {automaticCount} tự động
+            {reviewCount > 0 ? `${reviewCount} đánh giá${place.isDemo ? " mẫu" : ""}` : "Chưa có đánh giá"}
           </span>
         </div>
         <h3>
@@ -95,7 +92,7 @@ export function RestaurantCard({
         </p>
         <div className="card-bottom">
           <span className="card-price">
-            {place.sourceUrl && place.priceMax === 0 ? "Chưa có giá" : priceRange(place.priceMin, place.priceMax)}
+            {place.priceMax > 0 ? priceRange(place.priceMin, place.priceMax) : "Chưa có giá"}
             <small>{place.isDemo ? "Giá minh họa" : "Giá tham khảo"}</small>
           </span>
           <SaveButton place={place} />

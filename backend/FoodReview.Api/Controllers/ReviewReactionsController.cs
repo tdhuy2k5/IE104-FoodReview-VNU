@@ -21,7 +21,7 @@ public class ReviewReactionsController(IDbConnectionFactory factory) : Controlle
     public async Task<ActionResult<ApiResponse<ReactionSummary>>> Get(string target)
     {
         using var conn = factory.CreateConnection();
-        var resolved = await ReviewTarget.FindAsync(conn, target);
+        var resolved = await ReviewTarget.FindAsync(conn, target, allowSample: true);
         if (resolved == null)
             return NotFound(new ApiResponse<ReactionSummary>(false, "Không tìm thấy đánh giá."));
 
@@ -46,7 +46,7 @@ public class ReviewReactionsController(IDbConnectionFactory factory) : Controlle
         }
 
         using var transaction = conn.BeginTransaction();
-        var resolved = await ReviewTarget.FindAsync(conn, target, transaction);
+        var resolved = await ReviewTarget.FindAsync(conn, target, transaction, allowSample: true);
         if (resolved == null)
             return NotFound(new ApiResponse<ReactionSummary>(false, "Không tìm thấy đánh giá."));
 

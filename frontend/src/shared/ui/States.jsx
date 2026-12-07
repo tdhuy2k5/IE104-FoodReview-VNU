@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { Icon } from "./Icon";
 import { errorMessage } from "../format";
 export function ErrorState({
@@ -51,32 +50,5 @@ export function LoadingCards({ count = 6 }) {
         </div>
       ))}
     </div>
-  );
-}
-export function Unavailable({
-  title,
-  description,
-}) {
-  return (
-    <div className="unavailable">
-      <Icon name="info" />
-      <div>
-        <span className="eyebrow">Chưa tích hợp</span>
-        <h3>{title}</h3>
-        <p>{description}</p>
-      </div>
-    </div>
-  );
-}
-export function LoginPrompt() {
-  return (
-    <EmptyState
-      title="Một góc riêng dành cho bạn"
-      description="Đăng nhập để lưu quán, viết đánh giá và quản lý hồ sơ."
-    >
-      <Link className="button primary" to="/dang-nhap">
-        Đăng nhập
-      </Link>
-    </EmptyState>
   );
 }

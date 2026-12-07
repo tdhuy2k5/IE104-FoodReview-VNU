@@ -1,7 +1,6 @@
 using Dapper;
 using FoodReview.Api.Data;
 using FoodReview.Api.DTOs;
-using FoodReview.Api.Models;
 
 namespace FoodReview.Api.Services;
 
@@ -39,25 +38,4 @@ public class ReportService(IDbConnectionFactory factory)
         return new(items, total, page, pageSize, (total + pageSize - 1) / pageSize);
     }
 
-    public async Task<(bool Found, int? Id)> CreateAutomaticAsync(string target, int userId, AutomaticReportRequest request)
-    {
-        using var conn = factory.CreateConnection();
-        var review = await ReviewTarget.FindAsync(conn, target);
-        if (review == null || review.ReviewId != null)
-            return (false, null);
-
-        var description = request.Description?.Trim();
-        var reason = (ReportReason)request.Reason;
-        var message = $"Báo cáo đánh giá tự động ({review.Key}). Lý do: {reason}.";
-        if (!string.IsNullOrEmpty(description))
-            message += $"\n{description}";
-
-        var id = await conn.QuerySingleOrDefaultAsync<int?>("""
-            INSERT INTO ContactMessages (Topic, PlaceName, Message, ReporterId, ReviewReason, ReportDescription, ReviewTarget)
-            SELECT 'feedback', @PlaceName, @Message, Id, @Reason, @Description, @Key
-            FROM Users WHERE Id = @UserId AND Status = 0
-            RETURNING Id;
-            """, new { review.PlaceName, review.Key, Message = message, UserId = userId, request.Reason, Description = description });
-        return (true, id);
-    }
 }

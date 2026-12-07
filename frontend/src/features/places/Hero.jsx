@@ -1,4 +1,5 @@
 import { Icon } from "../../shared/ui/Icon";
+import { openAssistantEvent } from "../assistant/assistantApi";
 import { FoodStory } from "./FoodStory";
 export function Hero() {
   return (
@@ -25,6 +26,10 @@ export function Hero() {
             Vừa túi tiền
           </span>
         </div>
+        <button type="button" className="button secondary hero-assistant-button"
+          aria-controls="assistant-panel" onClick={() => window.dispatchEvent(new Event(openAssistantEvent))}>
+          <Icon name="message" size={17} /> Hỏi trợ lý ẩm thực
+        </button>
       </div>
       <FoodStory />
     </section>

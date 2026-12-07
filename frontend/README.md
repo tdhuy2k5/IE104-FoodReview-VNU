@@ -18,7 +18,7 @@ Frontend hiển thị lỗi kết nối cùng nút thử lại khi API chưa s�
 
 ## Phạm vi đã triển khai
 
-- Trang chủ và trang địa điểm: nút Bộ lọc nằm ở đầu danh sách. Bộ lọc khu vực, danh mục món, tiêu chí quán và mức giá kết hợp với phân trang từ server. Gợi ý món trên trang chủ dùng chung truy vấn từ khóa và ghi vào URL.
+- Trang chủ hiển thị sáu quán nổi bật, gợi ý món và sổ tay. Gợi ý món mở trang Địa điểm với từ khóa trong URL. Trang Địa điểm có danh sách đầy đủ, bộ lọc khu vực, danh mục món, tiêu chí, mức giá và phân trang từ API.
 - Chi tiết quán theo slug: dữ liệu thật, menu, khoảng giá, địa chỉ, giờ mở cửa, link chỉ đường từ tọa độ; bản đồ nhúng là tùy chọn và cần Maps Embed API key.
 - Trợ lý ẩm thực ở mọi trang: gửi câu hỏi đến `POST /api/chat`, hiển thị trả lời và các quán được truy xuất, review nổi bật, khoảng giá/điểm/khoảng cách cùng link Google Maps. Chia sẻ vị trí chỉ xảy ra sau khi người dùng bấm nút và chấp thuận quyền trình duyệt.
 - Đăng ký, đăng nhập, hồ sơ, thay avatar, đăng xuất; token chỉ giữ trong bộ nhớ của tab. Tải lại trang cần đăng nhập lại. Không có refresh token hoặc API thu hồi token ở Backend hiện tại.
@@ -33,9 +33,9 @@ Không dùng Three.js/GSAP hoặc thư viện animation. Hook `useTilt` hỗ tr�
 
 ## Hợp đồng API
 
-Nhóm Tiêu chí quán lọc kết quả trước khi phân trang. “Có đánh giá cộng đồng” tính cả nội dung tự động có gắn nhãn, vốn có ở mọi hồ sơ quán công khai. Thẻ quán và trang chi tiết hiển thị tổng số bài kèm số bài tự động. “Từ 4 sao” gửi `MinRating` và dùng điểm trung bình từ bài do người dùng đăng đã xuất bản. Hai hướng giá chỉ lấy quán có giá và “Quán mới đăng” lấy quán được thêm vào web trong 30 ngày qua. `SortOrders` sắp thứ tự các kết quả đã đáp ứng tiêu chí.
+Nhóm Tiêu chí quán lọc kết quả trước khi phân trang. “Có đánh giá cộng đồng” lấy quán có ít nhất một đánh giá đã xuất bản. “Từ 4 sao” gửi `MinRating` và dùng điểm trung bình của các bài đã xuất bản. Hai hướng giá chỉ lấy quán có giá và “Quán mới đăng” lấy quán được thêm vào web trong 30 ngày qua. `SortOrders` sắp thứ tự các kết quả đã đáp ứng tiêu chí.
 
-Mỗi nhóm trong `src/features/` chứa các hàm gọi API và ghi chú JSDoc mô tả dữ liệu trả về. `src/shared/api/http.js` xử lý yêu cầu HTTP, token và lỗi dùng chung. Hãy đối chiếu endpoint với controller thực tế.
+Các nhóm trong `src/features/` có hàm gọi API theo tính năng. `placesApi.js` dùng JSDoc để mô tả dữ liệu chi tiết quán. `src/shared/api/http.js` xử lý yêu cầu HTTP, token và lỗi dùng chung.
 
 | Nhóm | API |
 |---|---|
@@ -55,12 +55,12 @@ Danh sách quán sử dụng `Search`, `AreaIds`, `CategoryIds`, `MinPrice`, `Ma
 - Gemini API key chỉ cấu hình ở Backend qua `Gemini__ApiKey` hoặc `GEMINI_API_KEY` trong Docker Compose. Khi key có mặt, API đồng bộ các embedding còn thiếu hoặc thuộc model cũ lúc khởi động; không có MCP server trong repository hiện tại.
 - Nếu chưa có Gemini key, chatbot vẫn có thể trả kết quả từ fallback tìm kiếm từ khóa, nhưng không sinh câu trả lời Gemini hoặc dùng semantic vector search.
 - `VITE_GOOGLE_MAPS_EMBED_API_KEY` chỉ dùng để nhúng bản đồ trong trang chi tiết; link directions từ tọa độ không yêu cầu key. Key nhúng là public nên cần giới hạn website/referrer và API trong Google Cloud.
-- Backend lưu tọa độ latitude/longitude trên quán rồi dựng Maps URL từ tọa độ khi trả response; database không lưu một trường URL Maps riêng.
+- Backend có thể lưu liên kết Google Maps hoặc dựng một liên kết từ tọa độ đã lưu. Trang chi tiết chọn cách mở Maps theo dữ liệu của quán.
 
 ## Tính năng và giới hạn hiện tại
 
 - Bài đánh giá có biểu cảm, phản hồi và báo cáo. Trang cá nhân có lịch sử báo cáo. Trang quản trị nằm tại `/quan-tri`.
-- Trang Địa điểm có sơ đồ minh họa khu vực. Trang chi tiết có link chỉ đường và hỗ trợ bản đồ nhúng khi cấu hình API key.
+- Trang chi tiết có liên kết Google Maps và hỗ trợ bản đồ nhúng khi cấu hình API key.
 - Upload ảnh và gửi đánh giá là hai yêu cầu riêng. Khi gửi đánh giá lỗi, form dùng lại URL ảnh đã tải lên để tránh tải trùng.
 
 ## Kiểm thử
@@ -78,6 +78,5 @@ npx.cmd playwright test
 
 ## Triển khai
 
-Bản giao diện Stitch gốc được lưu tại [legacy/code.original.html](legacy/code.original.html) để đối chiếu thiết kế.
 
 Triển khai nội dung `dist/` trên static host có SPA fallback về `index.html` để link trực tiếp hoạt động. Nếu gọi API khác origin, đặt `VITE_API_BASE_URL=https://your-api.example/api` trước build và dùng HTTPS phù hợp. Vite proxy chỉ dùng trong phát triển, không tự đi theo bản build. Không thay đổi cấu hình Backend để host Frontend.

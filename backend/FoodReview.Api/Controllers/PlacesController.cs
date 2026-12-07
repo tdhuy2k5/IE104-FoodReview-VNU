@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FoodReview.Api.DTOs;
+using FoodReview.Api.Models;
 using FoodReview.Api.Services;
 
 namespace FoodReview.Api.Controllers;
@@ -41,7 +42,7 @@ public class PlacesController : ControllerBase
         if (int.TryParse(userIdStr, out var parsed)) userId = parsed;
 
         var place = await _placeService.GetPlaceDetailAsync(id, userId, userLat, userLng);
-        if (place == null)
+        if (place == null || place.Status != PlaceStatus.Published)
         {
             return NotFound(new ApiResponse<PlaceDetailDto>(false, "Không tìm thấy địa điểm quán ăn."));
         }
@@ -50,7 +51,7 @@ public class PlacesController : ControllerBase
     }
 
     /// <summary>
-    /// Xem chi tiết quán ăn theo URL Slug (ví dụ: com-tam-cay-bang)
+    /// Xem chi tiết quán ăn theo URL Slug
     /// </summary>
     [HttpGet("slug/{slug}")]
     public async Task<ActionResult<ApiResponse<PlaceDetailDto>>> GetBySlug(
@@ -61,7 +62,7 @@ public class PlacesController : ControllerBase
         if (int.TryParse(userIdStr, out var parsed)) userId = parsed;
 
         var place = await _placeService.GetPlaceDetailBySlugAsync(slug, userId, userLat, userLng);
-        if (place == null)
+        if (place == null || place.Status != PlaceStatus.Published)
         {
             return NotFound(new ApiResponse<PlaceDetailDto>(false, "Không tìm thấy địa điểm quán ăn."));
         }

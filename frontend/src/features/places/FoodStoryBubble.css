@@ -1,0 +1,32 @@
+.food-story-bubble {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px 6px 7px;
+  border: 1px solid #e0d6bd;
+  border-radius: 14px 14px 14px 5px;
+  background: #fffcf2;
+  color: #244637;
+  box-shadow: 0 3px 0 #59482d16;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.food-story-bubble[data-speaker="bap"] {
+  border-color: #cbd9be;
+  border-radius: 14px 14px 5px 14px;
+  background: #f5f9ed;
+}
+
+.food-story-bubble img {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.food-story-bubble strong { display: block; margin-bottom: 2px; font-size: 12px; }

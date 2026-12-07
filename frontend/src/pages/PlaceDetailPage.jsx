@@ -6,13 +6,14 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { placesApi } from "../features/places/placesApi";
+import { googleMapsAction, publicPlaceSource } from "../features/places/placeSources";
 import { reviewsApi } from "../features/reviews/reviewsApi";
 import { useResource } from "../shared/hooks/useResource";
 import { positiveInt } from "../features/places/usePlaceFilters";
 import { useTilt } from "../shared/hooks/useTilt";
 import { useAuth } from "../features/account/AuthContext";
 import { Icon } from "../shared/ui/Icon";
-import { Photo } from "../shared/ui/Photo";
+import { isFoodIllustration, isLocalVenuePhoto, Photo } from "../shared/ui/Photo";
 import {
   EmptyState,
   ErrorState,
@@ -22,9 +23,7 @@ import { Pagination } from "../shared/ui/Pagination";
 import { SaveButton } from "../features/places/RestaurantCard";
 import { ReviewForm } from "../features/reviews/ReviewForm";
 import { ReviewCard } from "../features/reviews/ReviewCard";
-import { AutomaticReviewCard } from "../features/reviews/AutomaticReviewCard";
-import { automaticReviews } from "../features/reviews/automaticReviews";
-import { money, priceRange, safeExternalUrl, safeReturnTo } from "../shared/format";
+import { priceRange, safeReturnTo } from "../shared/format";
 
 export function PlaceDetailPage() {
   const { slug = "" } = useParams();
@@ -39,15 +38,17 @@ export function PlaceDetailPage() {
   );
   const [params, setParams] = useSearchParams();
   const page = positiveInt(params.get("reviews"));
+  const linkedId = Number(location.hash.match(/^#danh-gia-([1-9]\d{0,9})$/)?.[1]);
+  const linkedReviewId = linkedId <= 2_147_483_647 ? linkedId : null;
   const placeId = detail.data?.id,
-    showReviews = detail.data?.status === 1 && !detail.data.isDemo;
+    showReviews = detail.data?.status === 1;
   const reviews = useResource(
     useCallback(
       (signal) =>
         placeId && showReviews
-          ? reviewsApi.reviews(placeId, page, signal)
+          ? reviewsApi.reviews(placeId, page, signal, linkedReviewId)
           : Promise.resolve(null),
-      [placeId, showReviews, page],
+      [placeId, showReviews, page, linkedReviewId],
     ),
   );
   const [formVersion, resetForm] = useState(0);
@@ -57,14 +58,20 @@ export function PlaceDetailPage() {
     document.getElementById("viet-danh-gia")?.scrollIntoView({ block: "start" });
   }, [placeId, location.hash]);
   useEffect(() => {
-    if (reviews.data && page > Math.max(1, reviews.data.totalPages))
+    if (!linkedReviewId || !reviews.data) return;
+    const target = document.getElementById(`danh-gia-${linkedReviewId}`);
+    target?.focus({ preventScroll: true });
+    (target ?? document.getElementById("reviews"))?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [linkedReviewId, reviews.data]);
+  useEffect(() => {
+    if (!linkedReviewId && reviews.data && page > Math.max(1, reviews.data.totalPages))
       setParams(
         { reviews: String(Math.max(1, reviews.data.totalPages)) },
-        { replace: true },
+        { replace: true, state: location.state },
       );
-  }, [reviews.data, page, setParams]);
+  }, [linkedReviewId, reviews.data, page, setParams, location.state]);
   const changePage = (value) => {
-    setParams(value === 1 ? {} : { reviews: String(value) });
+    setParams(value === 1 ? {} : { reviews: String(value) }, { state: location.state });
     document.getElementById("reviews")?.scrollIntoView({ block: "start" });
   };
   const changed = () => {
@@ -100,34 +107,41 @@ export function PlaceDetailPage() {
         </EmptyState>
       </div>
     );
-  const destination =
-    place.latitude != null && place.longitude != null
-      ? `${place.latitude},${place.longitude}`
-      : place.address;
-  const automaticEntries = automaticReviews(place);
+  const map = googleMapsAction(place);
   const userReviewCount = reviews.data?.totalCount ?? place.reviewCount;
-  const mapLink = safeExternalUrl(place.googleMapsUrl);
-  const sourceUrl = safeExternalUrl(place.sourceUrl);
-  const photoSourceUrl = safeExternalUrl(place.photoSourceUrl);
+  const sourceUrl = publicPlaceSource(place.sourceUrl);
+  const photoSourceUrl = isFoodIllustration(place.coverImageUrl)
+    ? null
+    : publicPlaceSource(place.photoSourceUrl);
+  const mainMenu = place.menuItems.filter((item) => !item.isAddOn);
+  const addOns = place.menuItems.filter((item) => item.isAddOn);
+  const priceRangeSourceUrl = publicPlaceSource(place.priceRangeSourceUrl);
   const mapsEmbedKey = import.meta.env.VITE_GOOGLE_MAPS_EMBED_API_KEY?.trim();
   const mapsEmbedUrl = mapsEmbedKey
-    ? `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(mapsEmbedKey)}&q=${encodeURIComponent(destination)}`
+    ? `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(mapsEmbedKey)}&q=${encodeURIComponent(map.embedQuery)}`
     : null;
   const from = safeReturnTo(
     typeof location.state?.from === "string" ? location.state.from : null,
   );
+  const fromCommunity = from.split("?")[0] === "/cong-dong";
   return (
     <div className="container page-space">
       <div className="detail-toolbar">
         <Link className="detail-back-link" to={from} state={{ preserveScroll: true }}>
           <span className="detail-back-icon"><Icon name="arrowLeft" size={17} /></span>
-          Quay lại danh sách
+          {fromCommunity ? "Quay lại cộng đồng" : "Quay lại danh sách"}
         </Link>
         <SaveButton place={place} label />
       </div>
       <section className="detail-hero">
         <div className="detail-photo depth-card" {...tilt}>
           <Photo src={place.coverImageUrl} alt={place.name} priority />
+          {!place.coverImageUrl && photoSourceUrl && (
+            <a className="detail-photo-source button secondary" href={photoSourceUrl}
+              target="_blank" rel="noopener noreferrer">
+              Xem ảnh của quán <Icon name="arrow" size={16} />
+            </a>
+          )}
         </div>
         <div className="detail-intro">
           <span className="eyebrow">{place.categoryName}</span>
@@ -140,7 +154,7 @@ export function PlaceDetailPage() {
                 : "Chưa có điểm từ người dùng"}
             </strong>
             <a href="#reviews">
-              {userReviewCount + automaticEntries.length} đánh giá cộng đồng · {automaticEntries.length} tự động
+              {userReviewCount > 0 ? `${userReviewCount} đánh giá ${place.isDemo ? "mẫu" : "cộng đồng"}` : "Chưa có đánh giá"}
             </a>
           </div>
           <p>
@@ -148,8 +162,20 @@ export function PlaceDetailPage() {
             {place.areaName}
           </p>
           <div className="detail-price">
-            {place.sourceUrl && place.priceMax === 0 ? "Chưa có giá" : priceRange(place.priceMin, place.priceMax)}
-            <small>{place.isDemo ? "Khoảng giá minh họa" : "Khoảng giá tham khảo"}</small>
+            {place.priceMax > 0 ? priceRange(place.priceMin, place.priceMax) : "Chưa có giá"}
+            {place.priceMax > 0 && (
+              <small>{place.isDemo ? "Khoảng giá minh họa"
+                : place.priceRangeFromMenu ? "Giá theo thực đơn" : "Khoảng giá tham khảo"}</small>
+            )}
+            {place.priceRangeNote && <p className="price-range-note">{place.priceRangeNote}</p>}
+            {place.priceRangeSourceUrl && !priceRangeSourceUrl && (
+              <p className="price-range-note">Trang lưu trữ hiện không mở được. Giá có thể đã thay đổi.</p>
+            )}
+            {priceRangeSourceUrl && (
+              <a className="menu-price-source" href={priceRangeSourceUrl} target="_blank" rel="noopener noreferrer">
+                {place.priceRangeFromMenu ? "Xem thực đơn gốc" : "Nguồn khoảng giá"}
+              </a>
+            )}
           </div>
           {place.isDemo && (
             <p className="place-data-note">
@@ -171,22 +197,20 @@ export function PlaceDetailPage() {
             <div className="section-heading">
               <div>
                 <span className="eyebrow">Lên món thôi</span>
-                <h2>{place.isDemo ? "Thực đơn minh họa" : "Thực đơn tham khảo"}</h2>
+                <h2>{place.isDemo ? "Thực đơn minh họa" : "Thực đơn"}</h2>
               </div>
               <Icon name="fork" />
             </div>
             {place.menuItems.length ? (
-              <div className="menu-list">
-                {place.menuItems.map((item) => (
-                  <div className="menu-item" key={item.id}>
-                    <div>
-                      <h3>{item.name}</h3>
-                      {item.note && <p>{item.note}</p>}
-                    </div>
-                    <strong>{place.sourceUrl && item.price === 0 ? "Chưa có giá" : money(item.price)}</strong>
-                  </div>
-                ))}
-              </div>
+              <>
+                {mainMenu.length > 0 && <MenuList items={mainMenu} />}
+                {addOns.length > 0 && (
+                  <>
+                    <h3 className="menu-group-title">Món thêm</h3>
+                    <MenuList items={addOns} />
+                  </>
+                )}
+              </>
             ) : (
               <p className="muted">Quán chưa cập nhật thực đơn.</p>
             )}
@@ -207,7 +231,7 @@ export function PlaceDetailPage() {
                     placeId={place.id}
                     onSaved={() => {
                       resetForm((version) => version + 1);
-                      if (page !== 1) changePage(1);
+                      if (page !== 1 || linkedReviewId) changePage(1);
                       changed();
                     }}
                   />
@@ -221,30 +245,27 @@ export function PlaceDetailPage() {
                 )}
               </div>
             )}
+            {linkedReviewId && reviews.data && !reviews.data.items.some((review) => review.id === linkedReviewId) && (
+              <p className="place-review-note">Bài đánh giá trong liên kết hiện không còn hiển thị.</p>
+            )}
             <div className="review-list">
-              {!place.isDemo && (
-                reviews.loading ? (
-                  <p role="status" className="loading-text">Đang tải đánh giá do người dùng đăng…</p>
-                ) : reviews.error ? (
-                  <ErrorState error={reviews.error} onRetry={reviews.retry} />
-                ) : reviews.data?.items.length ? (
-                  reviews.data.items.map((review) => (
-                    <ReviewCard
-                      key={`${review.id}-${review.updatedAt}`}
-                      review={review}
-                      onChanged={changed}
-                    />
-                  ))
-                ) : (
-                  <p className="place-review-note">Quán chưa có bài đánh giá do người dùng đăng.</p>
-                )
+              {reviews.loading ? (
+                <p role="status" className="loading-text">Đang tải đánh giá…</p>
+              ) : reviews.error ? (
+                <ErrorState error={reviews.error} onRetry={reviews.retry} />
+              ) : reviews.data?.items.length ? (
+                reviews.data.items.map((review) => (
+                  <ReviewCard key={`${review.id}-${review.updatedAt}`}
+                    review={place.isDemo ? { ...review, isSample: true } : review}
+                    onChanged={changed} />
+                ))
+              ) : (
+                <p className="place-review-note">{place.isDemo
+                  ? "Quán chưa có đánh giá mẫu." : "Quán chưa có bài đánh giá do người dùng đăng."}</p>
               )}
-              {(place.isDemo || page === 1) && automaticEntries.map((review) => (
-                <AutomaticReviewCard key={review.id} review={review} place={place} />
-              ))}
             </div>
-            {!place.isDemo && reviews.data && (
-              <Pagination page={page} totalPages={reviews.data.totalPages} onChange={changePage} />
+            {reviews.data && (
+              <Pagination page={reviews.data.pageIndex} totalPages={reviews.data.totalPages} onChange={changePage} />
             )}
           </section>
         </div>
@@ -267,20 +288,16 @@ export function PlaceDetailPage() {
           </div>
           {!place.isDemo && <a
             className="button primary"
-            href={mapLink || (sourceUrl
-              ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.name}, ${place.address}`)}`
-              : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`)}
+            href={map.href}
             target="_blank"
             rel="noopener noreferrer"
           >
-            {sourceUrl && !mapLink ? "Tìm trên Google Maps" : "Mở Google Maps"}
+            {map.label}
             <Icon name="arrow" size={17} />
           </a>}
-          {!place.isDemo && (mapsEmbedUrl ? (
+          {!place.isDemo && mapsEmbedUrl && (
             <iframe className="place-map-embed" title={`Bản đồ vị trí ${place.name}`} src={mapsEmbedUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
-          ) : (
-            <p className="map-embed-note">Bản đồ nhúng cần Maps Embed API key; link chỉ đường dùng tọa độ đã lưu của quán.</p>
-          ))}
+          )}
           {sourceUrl && sourceUrl !== photoSourceUrl && (
             <p className="sidebar-note">
               <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
@@ -290,9 +307,17 @@ export function PlaceDetailPage() {
           )}
           {photoSourceUrl && (
             <p className="sidebar-note">
-              <a href={photoSourceUrl} target="_blank" rel="noopener noreferrer">
-                {photoSourceUrl === sourceUrl ? "Xem thông tin và ảnh tại nguồn" : "Xem ảnh tại nguồn"}
-              </a>
+              {isLocalVenuePhoto(place.coverImageUrl) && new URL(photoSourceUrl).hostname === "thodiadian.com" ? (
+                <>
+                  Ảnh của <a href={photoSourceUrl} target="_blank" rel="noopener noreferrer">Thổ địa Dĩ An</a>
+                  {" · "}<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+                  {" · Bản thu nhỏ WebP"}
+                </>
+              ) : (
+                <a href={photoSourceUrl} target="_blank" rel="noopener noreferrer">
+                  {photoSourceUrl === sourceUrl ? "Xem thông tin và ảnh tại nguồn" : "Xem ảnh tại nguồn"}
+                </a>
+              )}
             </p>
           )}
           <p className="sidebar-note">
@@ -301,6 +326,33 @@ export function PlaceDetailPage() {
           </p>
         </aside>
       </div>
+    </div>
+  );
+}
+
+function MenuList({ items }) {
+  const ItemHeading = items[0]?.isAddOn ? "h4" : "h3";
+  return (
+    <div className="menu-list">
+      {items.map((item) => {
+        const priceSource = publicPlaceSource(item.priceSourceUrl);
+        const itemSource = priceSource ?? publicPlaceSource(item.menuSourceUrl);
+        const sourceLabel = priceSource ? "Nguồn giá món" : "Nguồn món";
+        return (
+          <div className="menu-item" key={item.id}>
+            <div>
+              <ItemHeading>{item.name}</ItemHeading>
+              {itemSource && (
+                <a className="menu-price-source" href={itemSource} target="_blank" rel="noopener noreferrer"
+                  aria-label={`${sourceLabel} của ${item.name}`}>
+                  {sourceLabel}
+                </a>
+              )}
+            </div>
+            <strong>{item.price > 0 ? priceRange(item.price, item.priceMax ?? item.price) : "Chưa xác minh giá"}</strong>
+          </div>
+        );
+      })}
     </div>
   );
 }

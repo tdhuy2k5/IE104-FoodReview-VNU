@@ -127,15 +127,6 @@ public class AdminService : IAdminService
         return list;
     }
 
-    public async Task<bool> ToggleUserBanStatusAsync(int userId)
-    {
-        using var conn = _dbFactory.CreateConnection();
-
-        return await conn.ExecuteAsync(
-            "UPDATE Users SET Status = CASE WHEN Status = 0 THEN 1 ELSE 0 END WHERE Id = @Id AND Role = 0",
-            new { Id = userId }) > 0;
-    }
-
     public async Task<List<PlaceSummaryDto>> GetAllPlacesForAdminAsync()
     {
         using var conn = _dbFactory.CreateConnection();

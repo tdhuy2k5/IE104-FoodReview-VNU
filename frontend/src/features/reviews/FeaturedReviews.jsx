@@ -1,56 +1,24 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { placesApi } from "../places/placesApi";
-import { reviewsApi } from "./reviewsApi";
 import { useResource } from "../../shared/hooks/useResource";
 import { dateLabel } from "../../shared/format";
 import { Icon } from "../../shared/ui/Icon";
 import { Modal } from "../../shared/ui/Modal";
 import { Photo } from "../../shared/ui/Photo";
 import { ReviewInteractions } from "./ReviewInteractions";
-import { automaticReviewLabel, loadAutomaticReviewGroups } from "./automaticReviews";
+import { FeaturedReviewBook } from "./FeaturedReviewBook";
 import "./FeaturedReviews.css";
 
-function compareCommunityReviews(a, b) {
-  return b.rating - a.rating || Date.parse(b.createdAt) - Date.parse(a.createdAt);
-}
+const bookFoldDurationMs = 1120;
 
-async function loadFeaturedReviews(signal) {
-  const list = await placesApi.places({ SortBy: "rating", PageIndex: 1, PageSize: 12 }, signal);
-  const places = list.items.filter((place) => place.status === 1 && !place.isDemo);
-  const communityCandidates = places.filter((place) => place.reviewCount > 0).slice(0, 6);
-  const [communityResults, automaticResults] = await Promise.all([
-    Promise.allSettled(communityCandidates.map(async (place) => {
-      const page = await reviewsApi.reviews(place.id, 1, signal);
-      const review = page.items
-        .filter((item) => item.placeId === place.id && item.status === 1 && item.rating >= 4 && item.content.trim())
-        .sort(compareCommunityReviews)[0];
-      return review ? { source: "community", review, place } : null;
-    })),
-    loadAutomaticReviewGroups(places.slice(0, 6), signal),
-  ]);
-  const automatic = automaticResults.flatMap((result) => {
-    if (result.status !== "fulfilled" || !result.value) return [];
-    const { place, reviews } = result.value;
-    const review = reviews.filter((item) => item.rating >= 4)
-      .sort((a, b) => b.rating - a.rating)[0];
-    return review ? [{ source: "automatic", review, place }] : [];
-  });
-  const community = communityResults.flatMap((result) =>
-    result.status === "fulfilled" && result.value ? [result.value] : [],
-  ).sort((a, b) => compareCommunityReviews(a.review, b.review))
-    .slice(0, automatic.length > 0 ? 2 : 3);
-  const featuredPlaceIds = new Set(community.map(({ place }) => place.id));
-  automatic.sort((a, b) =>
-    Number(featuredPlaceIds.has(a.place.id)) - Number(featuredPlaceIds.has(b.place.id)) ||
-    b.review.rating - a.review.rating,
-  );
-  const items = [...community, ...automatic.slice(0, 3 - community.length)];
-  return {
-    items,
-    failed: [...communityResults, ...automaticResults].some((result) => result.status === "rejected"),
-  };
-}
+const bookCoverLabel = (
+  <>
+    <span className="featured-book-toggle-icon"><Icon name="fork" size={24} /></span>
+    <span>Mở sổ tay</span>
+    <Icon name="arrow" size={19} />
+  </>
+);
 
 function reviewPreview(content) {
   const text = content.trim().replace(/\s+/g, " ");
@@ -60,95 +28,134 @@ function reviewPreview(content) {
   return `${excerpt.slice(0, boundary > 40 ? boundary : 80).replace(/[.,;:!?…]+$/, "")}...`;
 }
 
-function FeaturedReviewMeta({ entry }) {
-  const name = entry.source === "community" ? entry.review.author.displayName : entry.review.name;
+function FeaturedReviewMeta({ review }) {
+  const name = review.author.displayName;
   return (
     <div className="featured-review-meta">
       <span className="avatar-initial" aria-hidden="true">{name[0]}</span>
       <div>
         <h3>{name}</h3>
-        {entry.source === "community" ? (
-          <time dateTime={entry.review.createdAt}>{dateLabel(entry.review.createdAt)}</time>
-        ) : (
-          <span className="automatic-review-label">{automaticReviewLabel}</span>
-        )}
+        {review.isSample ? <span className="status-badge">Đánh giá mẫu</span>
+          : <time dateTime={review.createdAt}>{dateLabel(review.createdAt)}</time>}
       </div>
-      <span className="featured-review-rating"><Icon name="star" size={15} />{entry.review.rating}/5</span>
+      <span className="featured-review-rating"><Icon name="star" size={15} />{review.rating}/5</span>
     </div>
   );
 }
 
+function FeaturedReviewPreview({ review, onOpen }) {
+  return (
+    <article className="featured-review-card">
+      <FeaturedReviewMeta review={review} />
+      <blockquote><button type="button" className="featured-review-open"
+        aria-label={`Đọc đầy đủ đánh giá của ${review.author.displayName} tại ${review.placeName}`}
+        onClick={() => onOpen(review)}>{reviewPreview(review.content)}</button></blockquote>
+      <div className="featured-review-footer">
+        <button type="button" className="text-button featured-review-read-more" onClick={() => onOpen(review)}
+          aria-label={`Đọc tiếp đánh giá tại ${review.placeName}`}>Đọc tiếp <Icon name="arrow" size={14} /></button>
+      </div>
+      {!review.isSample && <ReviewInteractions reviewId={review.id} authorId={review.author.id} />}
+    </article>
+  );
+}
+
+function FeaturedBookContent({ onOpenReview, closeButton, bookOpen, opening }) {
+  const { data: places, loading, error, retry } = useResource(placesApi.allPlaces);
+  if (!loading && !error && places?.length) {
+    return <FeaturedReviewBook places={places} coverLabel={bookCoverLabel} closeButton={closeButton}
+      bookOpen={bookOpen} opening={opening} renderReview={(review) => (
+      <FeaturedReviewPreview key={review.id} review={review} onOpen={onOpenReview} />
+    )} />;
+  }
+  return (
+    <>
+      <div className="featured-review-state" role="status">
+        <p>{loading ? "Đang mở sổ tay món ngon…"
+          : error ? "Chưa tải được danh sách quán trong sổ tay." : "Chưa có quán trong sổ tay."}</p>
+        {error && <button type="button" className="text-button" onClick={retry}>Thử lại</button>}
+      </div>
+      <div className="featured-book-close-row">{closeButton}</div>
+    </>
+  );
+}
+
 export function FeaturedReviews() {
+  const [bookState, setBookState] = useState("unopened");
+  const [opening, setOpening] = useState(false);
+  const bookOpen = bookState === "open";
+  const bookVisible = bookOpen || bookState === "closing";
+  const openButton = useRef(null);
+  const bookPanel = useRef(null);
   const [selected, setSelected] = useState(null);
   const [imageIndex, setImageIndex] = useState(0);
-  const openReview = (entry) => {
+  const openReview = (review) => {
     setImageIndex(0);
-    setSelected(entry);
+    setSelected(review);
   };
-  const resource = useResource(loadFeaturedReviews);
-  const images = selected?.source === "community" ? selected.review.images : [];
+  const images = selected?.images ?? [];
   const selectedImage = images?.[imageIndex];
+  useEffect(() => {
+    if (bookState === "open") bookPanel.current?.focus({ preventScroll: true });
+    if (bookState === "closed") openButton.current?.focus();
+    if (bookState === "closing") {
+      const timer = window.setTimeout(() => setBookState("closed"), bookFoldDurationMs);
+      return () => window.clearTimeout(timer);
+    }
+  }, [bookState]);
+  function closeBook() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setBookState("closed");
+      return;
+    }
+    const book = bookPanel.current?.querySelector(".featured-book-body");
+    book?.scrollIntoView({ block: book.offsetHeight > window.innerHeight ? "start" : "center", behavior: "instant" });
+    setBookState("closing");
+  }
+  const closeButton = (
+    <button type="button" className="button secondary featured-book-close" onClick={closeBook}>
+      <Icon name="close" size={15} /> Đóng sổ tay
+    </button>
+  );
 
   return (
     <section className="featured-reviews" aria-labelledby="featured-reviews-title">
       <div className="container">
         <div className="featured-reviews-heading">
           <div>
-            <span className="eyebrow">Ngon hơn khi cùng chia sẻ</span>
-            <h2 id="featured-reviews-title">Đánh giá nổi bật</h2>
-            <p>Một chút trải nghiệm, thêm một quán ngon.</p>
+            <h2 id="featured-reviews-title">Sổ tay món ngon quanh Làng</h2>
+            <p>Lật từng trang hoặc chọn quán để xem ảnh, thực đơn và đánh giá nổi bật.</p>
           </div>
           <Link className="button secondary" to="/cong-dong">Ghé cộng đồng <Icon name="arrow" size={17} /></Link>
         </div>
-        {resource.loading ? (
-          <div className="featured-review-grid" role="status" aria-label="Đang tải đánh giá nổi bật">
-            {[0, 1, 2].map(index => <div key={index} className="featured-review-skeleton" aria-hidden="true"><div className="skeleton skeleton-line" /><div className="skeleton skeleton-line" /><div className="skeleton skeleton-line short" /></div>)}
-          </div>
-        ) : resource.error ? (
-          <div className="featured-review-state" role="status"><p>Chưa tải được đánh giá nổi bật.</p><button className="text-button" aria-label="Tải lại đánh giá nổi bật" onClick={resource.retry}>Thử lại</button></div>
-        ) : (
-          <>
-            {resource.data?.items.length ? (
-              <div className="featured-review-grid">
-                {resource.data.items.map((entry) => {
-                  const { place, review } = entry;
-                  const name = entry.source === "community" ? entry.review.author.displayName : entry.review.name;
-                  return (
-                    <article className="featured-review-card" key={review.id}>
-                      <FeaturedReviewMeta entry={entry} />
-                      <blockquote><button type="button" className="featured-review-open"
-                        aria-label={`Đọc đầy đủ đánh giá của ${name} tại ${place.name}`}
-                        onClick={() => openReview(entry)}>{reviewPreview(review.content)}</button></blockquote>
-                      <div className="featured-review-footer">
-                        <Link className="featured-review-place" to={`/quan/${place.slug}`}>{place.name}</Link>
-                        <button type="button" className="text-button featured-review-read-more" onClick={() => openReview(entry)}
-                          aria-label={`Đọc tiếp đánh giá tại ${place.name}`}>Đọc tiếp <Icon name="arrow" size={14} /></button>
-                      </div>
-                      {entry.source === "community"
-                        ? <ReviewInteractions reviewId={entry.review.id} authorId={entry.review.author.id} />
-                        : <ReviewInteractions reviewId={entry.review.id} />}
-                    </article>
-                  );
-                })}
-              </div>
-            ) : !resource.data?.failed && (
-              <div className="featured-review-state"><p>Chưa có đánh giá nổi bật. Ghé một quán và chia sẻ trải nghiệm của bạn nhé.</p><Link className="text-button" to="/dia-diem">Khám phá quán ngon <Icon name="arrow" size={15} /></Link></div>
-            )}
-            {resource.data?.failed && <div className="featured-review-state" role="status"><p>Một số đánh giá chưa tải được.</p><button className="text-button" aria-label="Tải lại đánh giá nổi bật" onClick={resource.retry}>Thử lại</button></div>}
-          </>
+        {!bookVisible && (
+          <button ref={openButton} type="button" className="featured-book-toggle featured-book-front"
+            aria-expanded={false} aria-controls="featured-book-content" onClick={() => {
+              setOpening(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+              setBookState("open");
+            }}>
+            {bookCoverLabel}
+          </button>
         )}
+        <div ref={bookPanel} id="featured-book-content" className="featured-book-content" tabIndex={-1}
+          data-book-state={bookState} style={{ "--book-fold-duration": `${bookFoldDurationMs}ms` }}
+          onAnimationEnd={(event) => {
+            if (event.animationName === "featured-book-unfold") setOpening(false);
+          }}
+          hidden={!bookVisible} inert={!bookOpen}>
+          {bookState !== "unopened" && (
+            <FeaturedBookContent onOpenReview={openReview} closeButton={closeButton} bookOpen={bookOpen} opening={opening} />
+          )}
+        </div>
       </div>
       {selected && (
-        <Modal title={`${selected.source === "automatic" ? "Đánh giá tự động" : "Trải nghiệm"} tại ${selected.place.name}`} onClose={() => setSelected(null)}>
-          <FeaturedReviewMeta entry={selected} />
-          <p className="featured-review-full-content">{selected.review.content}</p>
-          {selected.source === "community"
-            ? <ReviewInteractions reviewId={selected.review.id} authorId={selected.review.author.id} showReplies />
-            : <ReviewInteractions reviewId={selected.review.id} showReplies />}
+        <Modal title={`Trải nghiệm tại ${selected.placeName}`} onClose={() => setSelected(null)}>
+          <FeaturedReviewMeta review={selected} />
+          <p className="featured-review-full-content">{selected.content}</p>
+          {!selected.isSample && <ReviewInteractions reviewId={selected.id} authorId={selected.author.id} showReplies />}
           {selectedImage && (
             <div className="featured-review-gallery">
               <Photo key={selectedImage.id} src={selectedImage.imageUrl}
-                alt={selectedImage.altText || `Ảnh trải nghiệm tại ${selected.place.name}, ảnh ${imageIndex + 1}`} />
+                alt={selectedImage.altText || `Ảnh trải nghiệm tại ${selected.placeName}, ảnh ${imageIndex + 1}`} />
               {images.length > 1 && (
                 <div className="featured-review-gallery-controls">
                   <button type="button" className="icon-button" aria-label="Ảnh trước"
@@ -162,7 +169,7 @@ export function FeaturedReviews() {
           )}
           <div className="form-actions">
             <button type="button" className="button secondary" onClick={() => setSelected(null)}>Đóng</button>
-            <Link className="button primary" to={`/quan/${selected.place.slug}`}
+            <Link className="button primary" to={`/quan/${selected.placeSlug}`}
               onClick={() => setSelected(null)}>Xem quán và đánh giá <Icon name="arrow" size={16} /></Link>
           </div>
         </Modal>

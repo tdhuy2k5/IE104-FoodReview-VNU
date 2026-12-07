@@ -7,6 +7,8 @@ import { uploadApi } from "../../shared/api/uploadApi";
 import { dateLabel, errorMessage, validateImage } from "../../shared/format";
 import { Photo } from "../../shared/ui/Photo";
 import { Icon } from "../../shared/ui/Icon";
+import { avatarPresets } from "../../shared/avatarPresets";
+import "./ProfileAvatars.css";
 
 export function Profile({ user }) {
   const { refresh } = useAuth(),
@@ -15,14 +17,15 @@ export function Profile({ user }) {
     [avatar, setAvatar] = useState();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const previewUrl = avatar?.url ?? user.avatarUrl;
   return (
     <section className="profile-card">
       <h2>Hồ sơ của tôi</h2>
       <div className="profile-summary">
         <div className="profile-avatar">
-          {user.avatarUrl ? (
+          {previewUrl ? (
             <Photo
-              src={user.avatarUrl}
+              src={previewUrl}
               alt={`Ảnh đại diện ${user.displayName}`}
             />
           ) : (
@@ -61,9 +64,9 @@ export function Profile({ user }) {
           setBusy(true);
           setError("");
           try {
-            const avatarUrl = avatar
-              ? (await uploadApi.upload(avatar)).url
-              : undefined;
+            const avatarUrl = avatar?.file
+              ? (await uploadApi.upload(avatar.file)).url
+              : avatar?.url;
             await accountApi.profile(name.trim(), avatarUrl);
             await refresh();
             setAvatar(undefined);
@@ -87,8 +90,28 @@ export function Profile({ user }) {
             onChange={(e) => setName(e.target.value)}
           />
         </label>
+        <fieldset className="profile-avatar-picker" disabled={busy}>
+          <legend>Ảnh đại diện</legend>
+          <div className="profile-avatar-options">
+            {Object.entries(avatarPresets).map(([label, url]) => (
+              <label className="profile-avatar-option" key={url}>
+                <input
+                  type="radio"
+                  name="profile-avatar"
+                  checked={!avatar?.file && previewUrl === url}
+                  onChange={() => {
+                    setError("");
+                    setAvatar({ url });
+                  }}
+                />
+                <img src={url} alt="" width="44" height="44" />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <label className="field">
-          Ảnh đại diện mới
+          Tải ảnh của bạn
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp"
@@ -103,16 +126,17 @@ export function Profile({ user }) {
                 return;
               }
               setError("");
-              setAvatar(file);
+              setAvatar({ file });
             }}
           />
         </label>
-        {avatar && (
+        {avatar?.file && (
           <p className="form-description">
-            Đã chọn: {avatar.name}{" "}
+            Đã chọn: {avatar.file.name}{" "}
             <button
               type="button"
               className="text-button"
+              disabled={busy}
               onClick={() => setAvatar(undefined)}
             >
               Bỏ chọn

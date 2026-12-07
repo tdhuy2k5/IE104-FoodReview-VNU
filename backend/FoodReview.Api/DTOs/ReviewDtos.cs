@@ -35,6 +35,7 @@ public class ReviewDto
     public int PlaceId { get; set; }
     public string PlaceName { get; set; } = string.Empty;
     public string? PlaceSlug { get; set; }
+    public bool IsSample { get; set; }
     public ReviewAuthorDto Author { get; set; } = new();
     public int Rating { get; set; }
     public string Content { get; set; } = string.Empty;

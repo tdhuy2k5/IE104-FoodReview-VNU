@@ -1,6 +1,7 @@
 import { Icon } from "../../shared/ui/Icon";
 
 export function ReviewCardLayout({
+  id,
   name,
   rating,
   content,
@@ -10,7 +11,7 @@ export function ReviewCardLayout({
   children,
 }) {
   return (
-    <article className={`review-card ${className}`.trim()}>
+    <article id={id} tabIndex={id ? -1 : undefined} className={`review-card ${className}`.trim()}>
       <div className="review-header">
         <span className="avatar-initial" aria-hidden="true">{name[0]}</span>
         <div>

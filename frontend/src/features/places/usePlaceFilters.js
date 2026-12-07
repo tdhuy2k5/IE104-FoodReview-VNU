@@ -62,6 +62,7 @@ export function placeQuery(filters) {
     AreaIds: filters.area,
     CategoryIds: filters.category,
     SortOrders: filters.sort,
+    HasReviews: filters.sort.includes("popular") ? true : undefined,
     MinRating: filters.sort.includes("rating") ? 4 : undefined,
     HasKnownPrice: filters.sort.some((order) => priceOrders.includes(order)) ? true : undefined,
     AddedWithinDays: filters.sort.includes("newest") ? 30 : undefined,

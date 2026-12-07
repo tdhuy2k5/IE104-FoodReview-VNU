@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { assistantApi } from "./assistantApi";
+import { assistantApi, openAssistantEvent } from "./assistantApi";
+import { priceRange } from "../../shared/format";
 import { Icon } from "../../shared/ui/Icon";
 
 function safeMapsUrl(place) {
@@ -25,9 +26,10 @@ function PlaceSource({ place }) {
           <Link to={`/quan/${encodeURIComponent(place.slug)}`} className="assistant-place-name">{place.name}</Link>
           <p>{place.areaName} · {place.categoryName}</p>
         </div>
-        <span className="assistant-rating"><Icon name="star" size={14} /> {place.averageRating.toFixed(1)}</span>
+        {place.averageRating > 0 && <span className="assistant-rating"><Icon name="star" size={14} /> {place.averageRating.toFixed(1)}</span>}
       </div>
-      <p className="assistant-place-meta">{place.priceMin.toLocaleString("vi-VN")}–{place.priceMax.toLocaleString("vi-VN")}đ{place.distanceKm != null ? ` · cách bạn ${place.distanceKm.toFixed(1)} km` : ""}</p>
+      <p className="assistant-place-meta">{place.priceMin > 0 && place.priceMax > 0
+        ? priceRange(place.priceMin, place.priceMax) : "Chưa có khoảng giá"}{place.distanceKm != null ? ` · cách bạn ${place.distanceKm.toFixed(1)} km` : ""}</p>
       {place.highlightReviews?.[0] && <p className="assistant-review">“{place.highlightReviews[0]}”</p>}
       <a className="assistant-map-link" href={safeMapsUrl(place)} target="_blank" rel="noopener noreferrer">
         <Icon name="pin" size={15} /> Xem đường đi trên Google Maps
@@ -51,11 +53,16 @@ export function FoodAssistant() {
   useEffect(() => {
     if (open) list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
   }, [messages, open]);
+  useEffect(() => {
+    const openPanel = () => setOpen(true);
+    window.addEventListener(openAssistantEvent, openPanel);
+    return () => window.removeEventListener(openAssistantEvent, openPanel);
+  }, []);
 
   const send = async (event, preset) => {
     event?.preventDefault();
     const message = (preset ?? input).trim();
-    if (!message || busy) return;
+    if (message.length < 2 || busy) return;
     setInput("");
     setBusy(true);
     setMessages((current) => [...current, { id: nextId.current++, role: "user", text: message }]);

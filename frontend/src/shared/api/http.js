@@ -1,3 +1,5 @@
+import { avatarPresets } from "../avatarPresets";
+
 const base = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 let accessToken = null;
 export function setAccessToken(token) {
@@ -80,6 +82,7 @@ export function query(params) {
 export const json = (body) => JSON.stringify(body);
 export function mediaUrl(value) {
   if (!value) return undefined;
+  if (Object.values(avatarPresets).includes(value)) return value;
   try {
     const api = new URL(base, window.location.origin);
     const url = new URL(value, api.origin);

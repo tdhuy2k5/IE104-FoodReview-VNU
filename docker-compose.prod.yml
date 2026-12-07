@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-foodreview}
+      POSTGRES_USER: ${POSTGRES_USER:-foodreview_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-foodreview_user} -d ${POSTGRES_DB:-foodreview}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    image: ${API_IMAGE:-ghcr.io/tdhuy2k5/ie104-foodreview-vnu/foodreview-api:latest}
+    restart: unless-stopped
+    ports:
+      - "${API_BIND_PORT:-127.0.0.1:5057}:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Production}
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=${POSTGRES_DB:-foodreview};Username=${POSTGRES_USER:-foodreview_user};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      - Jwt__Key=${JWT_KEY:?Set JWT_KEY in .env}
+      - Jwt__Issuer=${JWT_ISSUER:-FoodReviewApi}
+      - Jwt__Audience=${JWT_AUDIENCE:-FoodReviewClient}
+      - Jwt__ExpiresInDays=${JWT_EXPIRES_IN_DAYS:-7}
+      - Gemini__ApiKey=${GEMINI_API_KEY:-}
+      - Gemini__EmbeddingModel=${GEMINI_EMBEDDING_MODEL:-gemini-embedding-2}
+      - Gemini__ChatModel=${GEMINI_CHAT_MODEL:-gemini-3.6-flash}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - api_uploads:/app/wwwroot/uploads
+
+volumes:
+  postgres_data:
+    driver: local
+  api_uploads:
+    driver: local

@@ -1,5 +1,3 @@
-/** @typedef {import("../reviews/reviewTypes.js").Review} Review */
-
 /**
  * @typedef {object} Area
  * @property {number} id
@@ -48,8 +46,9 @@
  * @typedef {Place & object} PlaceDetail
  * @property {boolean} isFavorite
  * @property {string | null} [photoSourceUrl]
- * @property {{ id: number; name: string; price: number; note?: string }[]} menuItems
- * @property {Review[]} recentReviews
+ * @property {{ id: number; name: string; price: number; note?: string; priceSourceUrl?: string | null }[]} menuItems
+ * @property {string | null} [priceRangeSourceUrl]
+ * @property {string | null} [priceRangeNote]
  */
 
 export {};

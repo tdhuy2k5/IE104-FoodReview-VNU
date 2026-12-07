@@ -11,6 +11,7 @@ internal sealed class ReviewRow
     public int PlaceId { get; set; }
     public string PlaceName { get; set; } = string.Empty;
     public string? PlaceSlug { get; set; }
+    public bool IsSample { get; set; }
     public int AuthorId { get; set; }
     public string AuthorName { get; set; } = string.Empty;
     public string? AuthorAvatar { get; set; }

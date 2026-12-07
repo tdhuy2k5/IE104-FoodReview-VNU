@@ -14,6 +14,7 @@ export function ReviewCard({
   review,
   onChanged,
   showStatus = false,
+  reviewLinkFrom,
 }) {
   const { user, refresh } = useAuth(),
     notify = useToast();
@@ -21,7 +22,11 @@ export function ReviewCard({
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
-  const owned = user?.id === review.author.id;
+  const owned = !review.isSample && user?.id === review.author.id;
+  const reviewAnchor = `danh-gia-${review.id}`;
+  const placeLink = review.placeSlug && `/quan/${encodeURIComponent(review.placeSlug)}`;
+  const reviewLink = reviewLinkFrom && placeLink ? `${placeLink}#${reviewAnchor}` : null;
+  const reviewLinkState = reviewLink ? { from: reviewLinkFrom } : undefined;
   const close = () => {
     if (
       !busy &&
@@ -35,15 +40,19 @@ export function ReviewCard({
   };
   return (
     <ReviewCardLayout
+      id={reviewAnchor}
       name={review.author.displayName}
       rating={review.rating}
-      content={review.content}
+      content={reviewLink ? (
+        <Link className="review-content-link" to={reviewLink} state={reviewLinkState}>{review.content}</Link>
+      ) : review.content}
       meta={(
         <>
-          <time dateTime={review.createdAt}>{dateLabel(review.createdAt)}</time>
+          {review.isSample ? <span className="status-badge">Đánh giá mẫu</span>
+            : <time dateTime={review.createdAt}>{dateLabel(review.createdAt)}</time>}
           {" · "}
-          {review.placeSlug
-            ? <Link to={`/quan/${encodeURIComponent(review.placeSlug)}`}>{review.placeName}</Link>
+          {placeLink
+            ? <Link to={reviewLink || placeLink} state={reviewLinkState}>{review.placeName}</Link>
             : review.placeName}
         </>
       )}
@@ -64,7 +73,7 @@ export function ReviewCard({
           ))}
         </div>
       )}
-      <ReviewInteractions reviewId={review.id} authorId={review.author.id} showReplies={review.status === 1} />
+      {review.status === 1 && <ReviewInteractions reviewId={review.id} authorId={review.author.id} showReplies={!review.isSample} />}
       {owned && (
         <div className="review-actions">
           <div className="review-owner-actions">

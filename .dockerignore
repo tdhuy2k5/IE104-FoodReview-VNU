@@ -9,4 +9,6 @@
 **/*.db-wal
 **/node_modules
 **/.gemini
+**/.env
+**/.env.*
 *.zip

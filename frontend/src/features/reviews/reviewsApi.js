@@ -1,12 +1,27 @@
-import { json, request } from "../../shared/api/http";
+import { ApiError, json, request } from "../../shared/api/http";
 export const reviewsApi = {
-  reviews: (placeId, page, signal) =>
+  reviews: (placeId, page, signal, reviewId) =>
     request(
-      `/reviews/place/${placeId}?page=${page}&pageSize=5`,
+      `/reviews/place/${placeId}?page=${page}&pageSize=5${reviewId ? `&reviewId=${reviewId}` : ""}`,
       { signal },
     ),
   myReviews: (page, signal) =>
     request(`/reviews/my?page=${page}&pageSize=5`, { signal }),
+  /** @returns {Promise<import("./reviewTypes.js").Review | null>} */
+  featuredForPlace: async (placeId, signal) => {
+    try {
+      const reviews = await request(`/reviews/featured?placeId=${encodeURIComponent(placeId)}`, { signal });
+      return reviews.find((review) => review.placeId === placeId) ?? null;
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+      // Older backends only expose the public reviews, newest first.
+      const listPath = `/reviews/place/${encodeURIComponent(placeId)}?pageSize=1&page=`;
+      const newest = await request(`${listPath}1`, { signal });
+      const oldest = newest.totalPages > 1
+        ? await request(`${listPath}${newest.totalPages}`, { signal }) : newest;
+      return oldest.items[0] ?? null;
+    }
+  },
   communityReviews: (page, filter, signal) => {
     const options = filter === "photos" ? "&withPhotos=true" : filter === "five" ? "&fiveStars=true" : "";
     return request(`/reviews/community?page=${page}${options}`, { signal });

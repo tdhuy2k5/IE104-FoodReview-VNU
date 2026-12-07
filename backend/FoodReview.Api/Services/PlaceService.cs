@@ -123,7 +123,7 @@ public class PlaceService : IPlaceService
                 {distanceSelectSql},
                 COALESCE(ROUND(AVG(CASE WHEN r.Status = 1 THEN r.Rating END), 1), 0.0)::DOUBLE PRECISION AS AverageRating,
                 COUNT(CASE WHEN r.Status = 1 THEN 1 END) AS ReviewCount,
-                p.Status, p.IsDemo, p.SourceUrl
+                p.Status, p.IsDemo, p.SourceUrl, p.GoogleMapsUrl
             FROM Places p
             JOIN Areas a ON p.AreaId = a.Id
             JOIN Categories c ON p.CategoryId = c.Id
@@ -140,7 +140,7 @@ public class PlaceService : IPlaceService
         foreach (var item in items)
         {
             if (!item.IsDemo)
-                item.GoogleMapsUrl = GeoHelper.BuildGoogleMapsUrl(item.Latitude, item.Longitude, item.Name);
+                item.GoogleMapsUrl ??= GeoHelper.BuildGoogleMapsUrl(item.Latitude, item.Longitude, item.Name);
         }
 
         var totalPages = (int)Math.Ceiling(totalCount / (double)filter.PageSize);
@@ -174,7 +174,26 @@ public class PlaceService : IPlaceService
 
         return columns switch
         {
-            [] or ["ReviewCount DESC"] => "ReviewCount DESC, AverageRating DESC",
+            [] => """
+                (
+                    EXISTS (SELECT 1 FROM MenuItems m WHERE m.PlaceId = p.Id)
+                    AND NOT EXISTS (SELECT 1 FROM MenuItems m WHERE m.PlaceId = p.Id AND m.Price <= 0)
+                ) DESC,
+                (NULLIF(BTRIM(p.CoverImageUrl), '') IS NOT NULL) DESC,
+                (
+                    (COALESCE(p.CoverImageUrl LIKE '/images/venue-photos/%', FALSE))::int
+                    + (COALESCE(p.OpeningHours ~* '^[0-9]{1,2}[:h]|^(mở cả ngày|mở cửa cả ngày|24/7)', FALSE))::int
+                    + (p.PriceMax > 0)::int
+                    + (p.GoogleMapsUrl IS NOT NULL OR (p.Latitude IS NOT NULL AND p.Longitude IS NOT NULL))::int
+                    + (EXISTS (SELECT 1 FROM MenuItems m WHERE m.PlaceId = p.Id
+                               AND (m.MenuSourceUrl IS NOT NULL OR m.PriceSourceUrl IS NOT NULL)))::int
+                    + (EXISTS (SELECT 1 FROM MenuItems m WHERE m.PlaceId = p.Id
+                               AND m.Price > 0 AND m.PriceSourceUrl IS NOT NULL))::int
+                ) DESC,
+                p.PriceRangeFromMenu DESC,
+                (p.PriceMax > 0) DESC, ReviewCount DESC, AverageRating DESC
+                """,
+            ["ReviewCount DESC"] => "ReviewCount DESC, AverageRating DESC",
             ["AverageRating DESC"] => "AverageRating DESC, ReviewCount DESC",
             ["DistanceKm ASC NULLS LAST"] => "DistanceKm ASC NULLS LAST, AverageRating DESC",
             _ => string.Join(", ", columns)
@@ -193,7 +212,8 @@ public class PlaceService : IPlaceService
                 p.PriceMin, p.PriceMax, p.OpeningHours, p.Latitude, p.Longitude, p.CoverImageUrl,
                 COALESCE(ROUND(AVG(CASE WHEN r.Status = 1 THEN r.Rating END), 1), 0.0)::DOUBLE PRECISION AS AverageRating,
                 COUNT(CASE WHEN r.Status = 1 THEN 1 END) AS ReviewCount,
-                p.Status, p.CreatedAt, p.UpdatedAt, p.IsDemo, p.SourceUrl, p.PhotoSourceUrl
+                p.Status, p.CreatedAt, p.UpdatedAt, p.IsDemo, p.SourceUrl, p.PhotoSourceUrl,
+                p.PriceRangeSourceUrl, p.PriceRangeNote, p.PriceRangeFromMenu, p.GoogleMapsUrl
             FROM Places p
             JOIN Areas a ON p.AreaId = a.Id
             JOIN Categories c ON p.CategoryId = c.Id
@@ -205,9 +225,7 @@ public class PlaceService : IPlaceService
         if (place == null) return null;
 
         place.MenuItems = (await conn.QueryAsync<MenuItemDto>(
-            "SELECT Id, Name, Price, Note FROM MenuItems WHERE PlaceId = @Id", new { Id = id })).AsList();
-
-        place.RecentReviews = await GetReviewsForPlaceAsync(conn, id);
+            "SELECT Id, Name, Price, Note, PriceSourceUrl, MenuSourceUrl, PriceMax, IsAddOn FROM MenuItems WHERE PlaceId = @Id ORDER BY IsAddOn, Id", new { Id = id })).AsList();
 
         if (currentUserId.HasValue)
         {
@@ -218,7 +236,7 @@ public class PlaceService : IPlaceService
 
         place.DistanceKm = GeoHelper.CalculateDistanceKm(userLat, userLng, place.Latitude, place.Longitude);
         if (!place.IsDemo)
-            place.GoogleMapsUrl = GeoHelper.BuildGoogleMapsUrl(place.Latitude, place.Longitude, place.Name);
+            place.GoogleMapsUrl ??= GeoHelper.BuildGoogleMapsUrl(place.Latitude, place.Longitude, place.Name);
 
         return place;
     }
@@ -296,11 +314,15 @@ public class PlaceService : IPlaceService
             UPDATE Places
             SET Name = @Name,
                 Description = @Description,
+                GoogleMapsUrl = CASE WHEN Address = @Address AND Name = @Name THEN GoogleMapsUrl END,
                 Address = @Address,
                 AreaId = @AreaId,
                 CategoryId = @CategoryId,
                 PriceMin = @PriceMin,
                 PriceMax = @PriceMax,
+                PriceRangeSourceUrl = CASE WHEN PriceMin = @PriceMin AND PriceMax = @PriceMax THEN PriceRangeSourceUrl END,
+                PriceRangeNote = CASE WHEN PriceMin = @PriceMin AND PriceMax = @PriceMax THEN PriceRangeNote END,
+                PriceRangeFromMenu = PriceRangeFromMenu AND PriceMin = @PriceMin AND PriceMax = @PriceMax,
                 OpeningHours = @OpeningHours,
                 Latitude = @Latitude,
                 Longitude = @Longitude,
@@ -365,45 +387,6 @@ public class PlaceService : IPlaceService
 
     private void TriggerPlaceEmbeddingSync(int placeId) =>
         RagBackgroundHelper.Enqueue(_scopeFactory, _logger, rag => rag.SyncPlaceEmbeddingAsync(placeId), $"PlaceId={placeId}");
-
-    private static async Task<List<ReviewDto>> GetReviewsForPlaceAsync(System.Data.IDbConnection conn, int placeId)
-    {
-        var sql = @"
-            SELECT 
-                r.Id, r.PlaceId, p.Name AS PlaceName,
-                u.Id AS AuthorId, u.DisplayName AS AuthorName, u.AvatarUrl AS AuthorAvatar,
-                r.Rating, r.Content, r.Status, r.CreatedAt, r.UpdatedAt
-            FROM Reviews r
-            JOIN Users u ON r.UserId = u.Id
-            JOIN Places p ON r.PlaceId = p.Id
-            WHERE r.PlaceId = @PlaceId AND r.Status = 1
-            ORDER BY r.CreatedAt DESC";
-
-        var reviewRows = await conn.QueryAsync<ReviewRow>(sql, new { PlaceId = placeId });
-        var list = new List<ReviewDto>();
-
-        foreach (var row in reviewRows)
-        {
-            var images = (await conn.QueryAsync<ReviewImageDto>(
-                "SELECT Id, ImageUrl, AltText FROM ReviewImages WHERE ReviewId = @ReviewId",
-                new { ReviewId = row.Id })).AsList();
-
-            list.Add(new ReviewDto(
-                row.Id,
-                row.PlaceId,
-                row.PlaceName,
-                new ReviewAuthorDto(row.AuthorId, row.AuthorName, row.AuthorAvatar),
-                row.Rating,
-                row.Content,
-                row.Status,
-                row.CreatedAt,
-                row.UpdatedAt,
-                images
-            ));
-        }
-
-        return list;
-    }
 
     private static string GenerateSlug(string phrase)
     {
