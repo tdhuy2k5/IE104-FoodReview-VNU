@@ -11,8 +11,14 @@ export function publicPlaceSource(value) {
 
 export function googleMapsAction(place) {
   const query = [place.name, place.address].filter(Boolean).join(", ");
-  const coordinates = Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
-    ? `${place.latitude},${place.longitude}`
+  const hasCoordinateData = place.latitude != null || place.longitude != null;
+  const latitude = Number(place.latitude);
+  const longitude = Number(place.longitude);
+  const hasCoordinates = place.latitude != null && place.longitude != null
+    && Number.isFinite(latitude) && Number.isFinite(longitude)
+    && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+  const coordinates = hasCoordinates
+    ? `${latitude},${longitude}`
     : null;
   const storedLink = safeExternalUrl(place.googleMapsUrl);
   const map = storedLink ? new URL(storedLink) : null;
@@ -23,19 +29,22 @@ export function googleMapsAction(place) {
   const placeId = fullMapLink ? map.searchParams.get("query_place_id") : null;
   const embedQuery = placeId ? `place_id:${placeId}` : coordinates ?? query;
 
-  if (fullMapLink && map.pathname.startsWith("/maps/dir/")) {
-    return { href: storedLink, label: "Chỉ đường", embedQuery };
-  }
-  if (coordinates || placeId) {
-    const params = new URLSearchParams({ api: "1", destination: coordinates ?? query });
-    if (placeId) params.set("destination_place_id", placeId);
+  if (placeId) {
+    const params = new URLSearchParams({ api: "1", destination: query || `place_id:${placeId}`, destination_place_id: placeId });
     return { href: `https://www.google.com/maps/dir/?${params}`, label: "Chỉ đường", embedQuery };
   }
-  if (shortMapLink || (fullMapLink && (map.searchParams.has("cid") || map.pathname.startsWith("/maps/place/")))) {
+  if (coordinates) {
+    const params = new URLSearchParams({ api: "1", destination: coordinates });
+    return { href: `https://www.google.com/maps/dir/?${params}`, label: "Chỉ đường", embedQuery };
+  }
+  if (fullMapLink && map.pathname.startsWith("/maps/dir/") && !hasCoordinateData) {
+    return { href: storedLink, label: "Chỉ đường", embedQuery };
+  }
+  if (!hasCoordinateData && (shortMapLink || (fullMapLink && (map.searchParams.has("cid") || map.pathname.startsWith("/maps/place/"))))) {
     return { href: storedLink, label: "Xem trên Google Maps", embedQuery };
   }
   return {
-    href: fullMapLink ? storedLink : `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query })}`,
+    href: fullMapLink && !hasCoordinateData ? storedLink : `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query })}`,
     label: "Tìm trên Google Maps",
     embedQuery,
   };
@@ -44,16 +53,23 @@ export function googleMapsAction(place) {
 export function placeMapEmbed(place, googleMapsEmbedKey = "") {
   const key = googleMapsEmbedKey.trim();
   const map = googleMapsAction(place);
+  const latitude = Number(place.latitude);
+  const longitude = Number(place.longitude);
+  const hasCoordinates = place.latitude != null && place.longitude != null
+    && Number.isFinite(latitude) && Number.isFinite(longitude)
+    && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
   if (key) {
     return {
       src: `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(key)}&q=${encodeURIComponent(map.embedQuery)}`,
       provider: "Google Maps",
+      isSearch: !hasCoordinates,
     };
   }
 
-  const latitude = place.latitude;
-  const longitude = place.longitude;
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (!hasCoordinates) {
+    const params = new URLSearchParams({ q: map.embedQuery, output: "embed" });
+    return { src: `https://www.google.com/maps?${params}`, provider: "Google Maps", isSearch: true };
+  }
 
   // Match the iframe URL produced by Google Maps' "Share or embed map" flow.
   // This share embed works without an API key; the Embed API v1 path above
@@ -62,5 +78,6 @@ export function placeMapEmbed(place, googleMapsEmbedKey = "") {
   return {
     src: `https://www.google.com/maps/embed?origin=mfe&pb=!1m3!2m1!1s${coordinates}!6i16`,
     provider: "Google Maps",
+    isSearch: false,
   };
 }
