@@ -25,14 +25,17 @@ jobs:
           dotnet-version: "9.0.x"
 
       - name: Restore dependencies
-        run: dotnet restore backend/FoodReview.Api/FoodReview.Api.csproj
+        run: dotnet restore backend/FoodReview.Api.Tests/FoodReview.Api.Tests.csproj
+
+      - name: Run backend unit tests
+        run: dotnet test backend/FoodReview.Api.Tests/FoodReview.Api.Tests.csproj --no-restore -c Release
 
       - name: Build Release
         run: dotnet build backend/FoodReview.Api/FoodReview.Api.csproj --no-restore -c Release
 
   frontend-ci:
     name: Frontend Test & Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
@@ -52,6 +55,12 @@ jobs:
 
       - name: Run unit tests
         run: npm test
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run end-to-end regression tests
+        run: npx playwright test
 
       - name: Build production bundle
         run: npm run build

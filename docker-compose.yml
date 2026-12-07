@@ -35,7 +35,7 @@ services:
       - Jwt__ExpiresInDays=7
       - Gemini__ApiKey=${GEMINI_API_KEY:-}
       - Gemini__EmbeddingModel=gemini-embedding-2
-      - Gemini__ChatModel=gemini-3.6-flash
+      - Gemini__ChatModel=gemini-3.5-flash-lite
     depends_on:
       postgres:
         condition: service_healthy
