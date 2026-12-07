@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://foodreview-vnu.duckdns.org/api/:path*"
+    },
+    {
+      "source": "/uploads/:path*",
+      "destination": "https://foodreview-vnu.duckdns.org/uploads/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
