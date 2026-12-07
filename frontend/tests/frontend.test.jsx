@@ -25,6 +25,7 @@ import { ToastProvider } from "../src/shared/ui/ToastContext";
 import { AuthProvider, useAuth } from "../src/features/account/AuthContext";
 import { FavoritesProvider } from "../src/features/account/FavoritesContext";
 import { Modal } from "../src/shared/ui/Modal";
+import { FoodAssistant } from "../src/features/assistant/FoodAssistant";
 const response = (data, status = 200) =>
   new Response(
     JSON.stringify({
@@ -45,6 +46,7 @@ beforeEach(() => {
     })),
   );
   Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.scrollTo = vi.fn();
 });
 afterEach(() => {
   cleanup();
@@ -69,6 +71,27 @@ describe("URL filters and pagination regression", () => {
     expect(googleMapsAction({ ...place, googleMapsUrl: "https://maps.app.goo.gl/example" }).label)
       .toBe("Xem trên Google Maps");
   });
+  it("uses coordinates over an old directions URL and never turns invalid coordinates into directions", () => {
+    const place = {
+      name: "Quán cơm",
+      address: "KTX Khu B",
+      latitude: 10.8,
+      longitude: 106.8,
+      googleMapsUrl: "https://www.google.com/maps/dir/?api=1&destination=0%2C0",
+    };
+    const byCoordinates = googleMapsAction(place);
+    expect(new URL(byCoordinates.href).searchParams.get("destination")).toBe("10.8,106.8");
+    const invalid = googleMapsAction({ ...place, latitude: 910, longitude: 106.8 });
+    expect(invalid.label).toBe("Tìm trên Google Maps");
+    expect(new URL(invalid.href).pathname).toBe("/maps/search/");
+  });
+  it("searches by restaurant name when no reliable coordinates or saved destination exist", () => {
+    const result = googleMapsAction({ name: "Quán cơm", address: "KTX Khu B" });
+    expect(result.label).toBe("Tìm trên Google Maps");
+    expect(new URL(result.href).pathname).toBe("/maps/search/");
+    expect(new URL(result.href).searchParams.get("query")).toBe("Quán cơm, KTX Khu B");
+    expect(new URL(result.href).searchParams.get("query")).not.toContain("0,0");
+  });
   it("embeds a keyless Google Maps share view and uses the Embed API when keyed", () => {
     const place = { name: "Quán kiểm thử", address: "KTX Khu B", latitude: 10.8, longitude: 106.8 };
     const fallback = placeMapEmbed(place);
@@ -81,7 +104,10 @@ describe("URL filters and pagination regression", () => {
     const keyed = placeMapEmbed(place, "restricted-browser-key");
     expect(keyed.provider).toBe("Google Maps");
     expect(new URL(keyed.src).searchParams.get("key")).toBe("restricted-browser-key");
-    expect(placeMapEmbed({ ...place, latitude: null, longitude: null })).toBeNull();
+    const searchEmbed = placeMapEmbed({ ...place, latitude: null, longitude: null });
+    expect(searchEmbed.isSearch).toBe(true);
+    expect(new URL(searchEmbed.src).searchParams.get("q")).toBe("Quán kiểm thử, KTX Khu B");
+    expect(placeMapEmbed({ ...place, latitude: 91 }).isSearch).toBe(true);
   });
   it("maps budgets and server parameter names without matching formatted price strings", () => {
     const filters = readFilters(
@@ -131,6 +157,37 @@ describe("URL filters and pagination regression", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 });
+
+describe("Food assistant keyboard behavior", () => {
+  it("sends a non-empty message when Enter is pressed", async () => {
+    const fetcher = vi.fn().mockResolvedValue(response({
+      reply: "Có quán phù hợp.", suggestedPlaces: [], isGeminiConfigured: true,
+    }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<MemoryRouter><FoodAssistant /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Hỏi quán ăn" }));
+    const composer = screen.getByRole("textbox", { name: "Câu hỏi về quán ăn" });
+    fireEvent.change(composer, { target: { value: "Quán cơm gần đây" } });
+
+    expect(fireEvent.keyDown(composer, { key: "Enter", code: "Enter" })).toBe(false);
+    await screen.findByText("Có quán phù hợp.");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetcher.mock.calls[0][1].body).message).toBe("Quán cơm gần đây");
+  });
+
+  it("keeps Shift+Enter available for a newline and does not send", () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    render(<MemoryRouter><FoodAssistant /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Hỏi quán ăn" }));
+    const composer = screen.getByRole("textbox", { name: "Câu hỏi về quán ăn" });
+    fireEvent.change(composer, { target: { value: "Quán cơm gần đây" } });
+
+    expect(fireEvent.keyDown(composer, { key: "Enter", code: "Enter", shiftKey: true })).toBe(true);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
 describe("Backend contract", () => {
   it("uses the actual review route and sends integer rating with image URLs", async () => {
     const fetcher = vi.fn().mockResolvedValue(response({ id: 3 }));

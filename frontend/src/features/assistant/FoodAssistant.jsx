@@ -3,22 +3,10 @@ import { Link } from "react-router-dom";
 import { assistantApi, openAssistantEvent } from "./assistantApi";
 import { priceRange } from "../../shared/format";
 import { Icon } from "../../shared/ui/Icon";
-
-function safeMapsUrl(place) {
-  const value = place.googleMapsUrl;
-  if (value) {
-    try {
-      const url = new URL(value);
-      if (url.protocol === "https:" && url.hostname === "www.google.com" && url.pathname.startsWith("/maps/")) return url.href;
-    } catch { /* Build a link from the coordinates below. */ }
-  }
-  const destination = place.latitude != null && place.longitude != null
-    ? `${place.latitude},${place.longitude}`
-    : `${place.name} ${place.address} Làng Đại học`;
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
-}
+import { googleMapsAction } from "../places/placeSources";
 
 function PlaceSource({ place }) {
+  const map = googleMapsAction(place);
   return (
     <article className="assistant-place">
       <div className="assistant-place-top">
@@ -31,8 +19,8 @@ function PlaceSource({ place }) {
       <p className="assistant-place-meta">{place.priceMin > 0 && place.priceMax > 0
         ? priceRange(place.priceMin, place.priceMax) : "Chưa có khoảng giá"}{place.distanceKm != null ? ` · cách bạn ${place.distanceKm.toFixed(1)} km` : ""}</p>
       {place.highlightReviews?.[0] && <p className="assistant-review">“{place.highlightReviews[0]}”</p>}
-      <a className="assistant-map-link" href={safeMapsUrl(place)} target="_blank" rel="noopener noreferrer">
-        <Icon name="pin" size={15} /> Xem đường đi trên Google Maps
+      <a className="assistant-map-link" href={map.href} target="_blank" rel="noopener noreferrer">
+        <Icon name="pin" size={15} /> {map.label === "Chỉ đường" ? "Xem đường đi trên Google Maps" : map.label}
       </a>
     </article>
   );
@@ -128,7 +116,11 @@ export function FoodAssistant() {
           </div>
           <form className="assistant-composer" onSubmit={(event) => void send(event)}>
             <label className="sr-only" htmlFor="assistant-message">Câu hỏi về quán ăn</label>
-            <textarea id="assistant-message" value={input} onChange={(event) => setInput(event.target.value)} maxLength={1000} rows={1} placeholder="Bạn muốn ăn gì?" disabled={busy} />
+            <textarea id="assistant-message" value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              void send(event);
+            }} maxLength={1000} rows={1} placeholder="Bạn muốn ăn gì?" disabled={busy} />
             <button type="submit" className="assistant-send" disabled={busy || input.trim().length < 2} aria-label="Gửi câu hỏi"><Icon name="arrow" size={18} /></button>
           </form>
         </section>

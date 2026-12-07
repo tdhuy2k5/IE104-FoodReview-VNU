@@ -299,8 +299,9 @@ export function PlaceDetailPage() {
               {mapsEmbed ? (
                 <>
                   <iframe className="place-map-embed" title={`Bản đồ vị trí ${place.name}`} src={mapsEmbed.src} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+                  {mapsEmbed.isSearch && <p className="place-map-unavailable">Chưa có tọa độ chính xác; bản đồ hiển thị kết quả tìm kiếm theo tên và địa chỉ.</p>}
                 </>
-              ) : <p className="place-map-unavailable">Chưa có tọa độ để hiển thị bản đồ nhúng.</p>}
+              ) : <p className="place-map-unavailable">Chưa có đủ thông tin để hiển thị bản đồ.</p>}
             </section>
           )}
           {sourceUrl && sourceUrl !== photoSourceUrl && (
