@@ -23,10 +23,6 @@ public class RagService : IRagService
         @"\b(thời tiết|mấy giờ|tin tức|chính trị|lập trình|code|bài tập|thủ đô|tỉ số|bitcoin)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private static readonly Regex OutOfScopeRegex = new(
-        @"\b(thời tiết|mấy giờ|tin tức|chính trị|lập trình|code|bài tập|thủ đô|tỉ số|bitcoin)\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
     private readonly IDbConnectionFactory _dbFactory;
     private readonly IGeminiService _gemini;
     private readonly ILogger<RagService> _logger;
@@ -225,7 +221,7 @@ public class RagService : IRagService
             {
                 Vector = vectorLiteral,
                 MinSimilarity = MinSimilarityThreshold,
-                TopK = Math.Max(topK, 50)
+                TopK = topK
             })).AsList();
         }
         if (matchedRows.Count == 0)
@@ -387,21 +383,6 @@ public class RagService : IRagService
             {request.Message}
             """;
 
-        string reply;
-        try
-        {
-            reply = await _gemini.GenerateAnswerAsync(systemInstruction, userPrompt, ct);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            _logger.LogWarning(ex, "Gemini không phản hồi kịp, dùng tóm tắt theo dữ liệu đã lọc.");
-            reply = BuildFallbackReply(candidates);
-        }
-        if (reply.StartsWith("Xin lỗi, dịch vụ AI", StringComparison.Ordinal) ||
-            reply.StartsWith("Đã xảy ra lỗi khi kết nối", StringComparison.Ordinal) ||
-            reply.StartsWith("Không nhận được phản hồi hợp lệ", StringComparison.Ordinal) ||
-            string.IsNullOrWhiteSpace(reply))
-            reply = BuildFallbackReply(candidates);
         string reply;
         try
         {

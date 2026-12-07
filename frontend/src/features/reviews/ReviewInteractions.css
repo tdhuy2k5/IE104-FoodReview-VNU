@@ -3,11 +3,11 @@
 .review-reaction, .review-report {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 36px; padding: 7px 9px; border: 1px solid transparent; border-radius: 20px;
-  background: transparent; color: #7c6a60; font-size: 11px; cursor: pointer;
+  background: transparent; color: #65756c; font-size: 11px; cursor: pointer;
   transition: background-color 150ms, border-color 150ms, color 150ms;
 }
 .review-reaction:is(:hover, :focus-visible), .review-reaction[data-selected="true"] {
-  background: #f0e8cb; border-color: #d3c49a; color: #472d30;
+  background: #e8efdf; border-color: #b8cbaa; color: #183b30;
 }
 .review-reaction[aria-disabled="true"] { cursor: progress; }
 .review-reaction-summary {
@@ -15,7 +15,7 @@
   align-items: center;
   gap: 7px;
   margin: 0 0 3px 8px;
-  color: #6f5a52;
+  color: #52665b;
   font-size: 12px;
 }
 .review-reaction-stack { display: flex; padding-left: 2px; }
@@ -25,7 +25,7 @@
   width: 23px;
   height: 23px;
   margin-left: -2px;
-  background: #f6f1d8;
+  background: #f1f5e9;
   border: 2px solid white;
   border-radius: 50%;
   font-size: 12px;
@@ -41,10 +41,10 @@
   width: 304px;
   max-width: 100%;
   padding: 6px;
-  border: 1px solid #e6dcbb;
+  border: 1px solid #dce2d1;
   border-radius: 15px;
   background: white;
-  box-shadow: 0 8px 26px #472d3029;
+  box-shadow: 0 8px 26px #183b3029;
 }
 .review-reaction-option {
   display: grid;
@@ -56,28 +56,28 @@
   border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
-  color: #452c2f;
+  color: #29473a;
   cursor: pointer;
 }
 .review-reaction-option span { font-size: 19px; line-height: 1.1; }
 .review-reaction-option small { font-size: 9px; line-height: 1.15; }
 .review-reaction-option:is(:hover, :focus-visible, [aria-pressed="true"]) {
-  background: #f4efd6;
-  border-color: #cdbd91;
+  background: #eef3e6;
+  border-color: #a8bd9b;
 }
 @media (max-width: 480px), (801px <= width <= 1200px) {
   .review-reaction-options { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 178px; }
 }
 .review-report { margin-left: auto; }
 .review-report:is(:hover, :focus-visible) { color: #b43c31; background: #fff0ed; border-color: #efc5bf; }
-.review-card > .review-interactions { border-top: 1px solid #e6dcbb; padding-top: 10px; margin-top: 18px; }
+.review-card > .review-interactions { border-top: 1px solid #e5e4da; padding-top: 10px; margin-top: 18px; }
 .review-card > .review-interactions + .review-actions { border-top: 0; margin-top: 4px; padding-top: 0; }
 .review-thread {
   margin-top: 10px;
   padding: clamp(10px, 3vw, 16px);
-  border: 1px solid #ebe5ce;
+  border: 1px solid #e2e8db;
   border-radius: 12px;
-  background: #f7f1e0;
+  background: #f6f8f2;
   font-size: 12px;
 }
 .review-thread > p { margin-top: 10px; }
@@ -86,8 +86,8 @@
 .review-reply-list { display: grid; gap: 12px; padding: 0; margin: 13px 0 0; list-style: none; }
 .review-reply-list > li { display: flex; align-items: flex-start; gap: 8px; }
 .review-reply-list .avatar-initial { width: 27px; height: 27px; font-size: 12px; }
-.review-reply-body { min-width: 0; flex: 1; padding: 8px 10px; border: 1px solid #eee8d0; border-radius: 9px; background: white; }
+.review-reply-body { min-width: 0; flex: 1; padding: 8px 10px; border: 1px solid #e5eadf; border-radius: 9px; background: white; }
 .review-reply-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; overflow-wrap: anywhere; }
-.review-reply-meta time { color: #6f5a52; font-size: 10px; }
+.review-reply-meta time { color: #637366; font-size: 10px; }
 .review-reply-body p { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 .review-reply-body button { margin-top: 5px; font-size: 11px; }

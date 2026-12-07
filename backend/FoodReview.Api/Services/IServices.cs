@@ -51,6 +51,8 @@ public interface IInteractionService
 public interface IAdminService
 {
     Task<bool> SetUserStatusAsync(int id, int status);
+    Task<List<AdminAutomaticReportDto>> GetAutomaticReportsAsync();
+    Task<bool> ResolveAutomaticReportAsync(int id, int status);
     Task<PagedResult<AdminReviewDto>> GetReviewsAsync(int page);
     Task<bool> SetPlaceStatusAsync(int id, int status);
     Task<List<ReportDto>> GetReportsAsync(ReportStatus? status = null);

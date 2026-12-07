@@ -2,29 +2,29 @@
 .select-trigger {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   width: 100%; min-height: 48px; padding: 8px 10px 8px 14px;
-  border: 1px solid #e0d4ae; border-radius: 12px;
-  background: #fff; color: #472d30; text-align: left; font-size: 13px;
+  border: 1px solid #d8decd; border-radius: 12px;
+  background: #fff; color: #183b30; text-align: left; font-size: 13px;
   cursor: pointer; transition: border-color 150ms, background 150ms;
 }
 .select-trigger:hover:not(:disabled), .select-control[data-open="true"] .select-trigger {
-  border-color: #9b696c; background: #faf4e2;
+  border-color: #7c9470; background: #f8faf4;
 }
 .select-value { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
 .dropdown-chevron { display: block; transform: rotate(90deg); }
 .dropdown-arrow {
   display: inline-flex; align-items: center; justify-content: center;
   flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%;
-  border: 1px solid transparent; color: #7c6a60; line-height: 1; font-size: 19px;
+  border: 1px solid transparent; color: #64765b; line-height: 1; font-size: 19px;
   transition: background 150ms, border-color 150ms, transform 150ms;
 }
 .select-control[data-open="true"] .dropdown-arrow {
-  background: #efe6c8; border-color: #c3b488; color: #472d30; transform: rotate(180deg);
+  background: #e5edda; border-color: #9aaf87; color: #183b30; transform: rotate(180deg);
 }
 .select-options {
   position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 45;
   max-height: 240px; overflow-y: auto; overscroll-behavior: contain;
-  padding: 6px; border: 1px solid #e0d4ae; border-radius: 14px;
-  box-shadow: 0 14px 35px #472d3020; background: #fff;
+  padding: 6px; border: 1px solid #d8decd; border-radius: 14px;
+  box-shadow: 0 14px 35px #183b3020; background: #fff;
 }
 .select-control[data-inline="true"] .select-options {
   position: relative;
@@ -35,17 +35,17 @@
 .select-option {
   display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 9px 10px;
   border: 1px solid transparent; border-radius: 9px;
-  color: #472d30; font-size: 13px; line-height: 1.5; cursor: pointer;
+  color: #273b33; font-size: 13px; line-height: 1.5; cursor: pointer;
 }
-.select-option[data-active="true"] { background: #f6f2d9; border-color: #dccfa6; }
-.select-option[aria-selected="true"] { color: #472d30; background: #efe6c8; border-color: #cdbd91; }
-.select-option[aria-selected="true"][data-active="true"] { border-color: #723d46; }
+.select-option[data-active="true"] { background: #f1f5eb; border-color: #d8e2cb; }
+.select-option[aria-selected="true"] { color: #183b30; background: #e7efdd; border-color: #a4b891; }
+.select-option[aria-selected="true"][data-active="true"] { border-color: #647e55; }
 .select-check {
   display: inline-grid; place-items: center; flex-shrink: 0;
-  width: 18px; height: 18px; border: 1px solid #cdbd91; border-radius: 5px;
-  font-size: 12px; font-weight: 700; color: #fefae0;
+  width: 18px; height: 18px; border: 1px solid #a4b296; border-radius: 5px;
+  font-size: 12px; font-weight: 700; color: #fcfaf6;
 }
-.select-option[aria-selected="true"] .select-check { background: #723d46; border-color: #723d46; }
+.select-option[aria-selected="true"] .select-check { background: #183b30; border-color: #183b30; }
 @media (max-width: 600px) {
   .field .select-trigger, .field .select-option { font-size: 16px; }
 }

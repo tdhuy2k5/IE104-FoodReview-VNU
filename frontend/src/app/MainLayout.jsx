@@ -150,13 +150,11 @@ export function MainLayout() {
                 )}
               </div>
             ) : (
-              <Link className="button login-cta button-small" to="/dang-nhap">
+              <Link className="button primary button-small" to="/dang-nhap">
+                <Icon name="user" size={16} />
                 <span>Đăng nhập</span>
               </Link>
             )}
-            <Link className="button primary button-small" to="/dia-diem">
-              <span>Viết đánh giá</span>
-            </Link>
           </div>
         </div>
         {mobile && (
@@ -182,33 +180,21 @@ export function MainLayout() {
         <Outlet />
       </main>
       <footer className="site-footer">
-        <div className="hp-wrap hp-footer">
-          <div className="hp-footer-top">
-            <div className="hp-footer-brand">
-              <strong>FOODIE REVIEW</strong>
-              <p>
-                Cẩm nang ẩm thực sinh viên quanh ĐHQG TP.HCM. Không đặt món,
-                không giao hàng.
-              </p>
-            </div>
-            <div className="hp-footer-links">
-              <nav className="hp-footer-col" aria-label="Thông tin website">
-                <Link to="/thong-tin">Về chúng tôi</Link>
-                <Link to="/thong-tin#bao-mat">Bảo mật</Link>
-                <Link to="/thong-tin#dieu-khoan">Điều khoản</Link>
-                <a href="/images/restaurant-illustrations/credits.html">Nguồn ảnh</a>
-              </nav>
-              <nav className="hp-footer-col" aria-label="Khám phá">
-                <Link to="/dia-diem">Địa điểm</Link>
-                <Link to="/cong-dong">Cộng đồng</Link>
-                <Link to="/lien-he">Liên hệ</Link>
-              </nav>
-            </div>
-          </div>
-          <div className="hp-footer-bottom">
-            <span>© {new Date().getFullYear()} FOODIE REVIEW</span>
-            <span>Giá và giờ mở cửa là thông tin tham khảo.</span>
-          </div>
+        <div className="container footer-top">
+          <Brand footer />
+          <nav aria-label="Thông tin website">
+            <Link to="/thong-tin">Về chúng tôi</Link>
+            <Link to="/thong-tin#bao-mat">Bảo mật</Link>
+            <Link to="/thong-tin#dieu-khoan">Điều khoản</Link>
+            <Link to="/lien-he">Liên hệ</Link>
+            <a href="/images/restaurant-illustrations/credits.html">Nguồn ảnh</a>
+          </nav>
+        </div>
+        <div className="container footer-bottom">
+          <span>
+            © {new Date().getFullYear()} Foodie Review · Làng Đại học
+          </span>
+          <span>Giá và giờ mở cửa là thông tin tham khảo.</span>
         </div>
       </footer>
       <FoodAssistant />

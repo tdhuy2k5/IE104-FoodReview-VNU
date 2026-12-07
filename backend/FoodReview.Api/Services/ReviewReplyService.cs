@@ -36,13 +36,14 @@ public class ReviewReplyService(IDbConnectionFactory factory)
             return (false, null);
 
         var id = await conn.QuerySingleOrDefaultAsync<int?>("""
-            INSERT INTO ReviewReplies (TargetKey, UserId, ReviewId, Content)
-            SELECT @Key, Id, @ReviewId, @Content
+            INSERT INTO ReviewReplies (TargetKey, UserId, ReviewId, AutomaticPlaceId, Content)
+            SELECT @Key, Id, @ReviewId, @AutomaticPlaceId, @Content
             FROM Users WHERE Id = @UserId AND Status = 0
             RETURNING Id;
             """, new
         {
-            review.Key, review.ReviewId, UserId = userId, Content = content
+            review.Key, review.ReviewId, UserId = userId, Content = content,
+            AutomaticPlaceId = review.ReviewId == null ? review.PlaceId : (int?)null
         }, transaction);
         if (!id.HasValue)
             return (true, null);

@@ -59,12 +59,13 @@ public class ReviewReactionsController(IDbConnectionFactory factory) : Controlle
         else
         {
             await conn.ExecuteAsync("""
-                INSERT INTO ReviewReactions (TargetKey, UserId, ReviewId, Reaction)
-                VALUES (@Key, @UserId, @ReviewId, @Reaction)
+                INSERT INTO ReviewReactions (TargetKey, UserId, ReviewId, AutomaticPlaceId, Reaction)
+                VALUES (@Key, @UserId, @ReviewId, @PlaceId, @Reaction)
                 ON CONFLICT (TargetKey, UserId) DO UPDATE SET Reaction = EXCLUDED.Reaction
                 """, new
                 {
-                    resolved.Key, resolved.ReviewId, UserId = userId, request.Reaction
+                    resolved.Key, resolved.ReviewId, PlaceId = resolved.ReviewId == null ? resolved.PlaceId : (int?)null,
+                    UserId = userId, request.Reaction
                 }, transaction);
         }
 

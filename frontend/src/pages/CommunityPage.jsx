@@ -36,7 +36,7 @@ export function CommunityPage() {
           <h1>Cộng đồng</h1>
           <p>Xem đánh giá của cộng đồng và chia sẻ bữa ăn của bạn quanh Làng Đại học.</p>
         </div>
-        <figure id="community-hero-image" className="participation-hero-image">
+        <figure className="participation-hero-image">
           <img src="/images/participation/community.jpg" alt="Ba bạn sinh viên chibi trò chuyện bên tô bún" width="1536" height="1024" />
         </figure>
       </header>
@@ -61,7 +61,6 @@ export function CommunityPage() {
             <ErrorState error={reviews.error} onRetry={reviews.retry} />
           ) : null}
           {!!reviews.data?.items.length && (
-          {!!reviews.data?.items.length && (
             <div className="review-list">
               {reviews.data?.items.map((review) => (
                 <ReviewCard key={`${review.id}-${review.updatedAt}`} review={review}
@@ -69,7 +68,6 @@ export function CommunityPage() {
               ))}
             </div>
           )}
-          {!reviews.loading && !reviews.error && !reviews.data?.items.length && (
           {!reviews.loading && !reviews.error && !reviews.data?.items.length && (
             <EmptyState
               title="Chưa có đánh giá phù hợp"

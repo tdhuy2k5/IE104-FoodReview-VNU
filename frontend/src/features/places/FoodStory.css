@@ -8,7 +8,7 @@
   padding: clamp(12px, 2vw, 23px);
   margin: 0;
   overflow: hidden;
-  border: 1px solid #e2d4b4;
+  border: 1px solid #e4d8bc;
   border-radius: clamp(24px, 4vw, 40px);
   background: radial-gradient(ellipse at 50% 42%, #fff8e8 14%, #f8edd4 62%, #efe2c3);
 }
@@ -29,14 +29,14 @@
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: #e5ddc7;
+  background: #dce7ca;
   box-shadow: 0 0 0 8px #fff8e873;
 }
 
 .food-story-plate::after {
   position: absolute;
   inset: -13px;
-  border: 1px dashed #94636680;
+  border: 1px dashed #798d6a80;
   border-radius: inherit;
   content: "";
 }
@@ -48,7 +48,7 @@
   width: 62%;
   height: 8%;
   border-radius: 50%;
-  background: radial-gradient(ellipse, #41292c55, transparent 68%);
+  background: radial-gradient(ellipse, #45361855, transparent 68%);
   animation: food-story-shadow 4s ease-in-out;
 }
 
@@ -73,7 +73,7 @@
   transform: translateX(-50%);
   overflow: visible;
   fill: none;
-  stroke: #a8763a;
+  stroke: #966245;
   stroke-width: 4;
   stroke-linecap: round;
 }

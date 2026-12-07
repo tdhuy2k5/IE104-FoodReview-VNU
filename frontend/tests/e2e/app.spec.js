@@ -60,7 +60,7 @@ test("users post and remove replies, see their report history, and cannot open a
   await page.getByLabel("Mật khẩu", { exact: true }).fill("test-password");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Trang dành cho quản trị viên" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name: "Địa điểm" }).click();
+  await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name: "Trang chủ" }).click();
   await page.locator(".restaurant-card").getByRole("link", { name: "Cơm Tấm Cây Bàng", exact: true }).click();
   const review = page.locator("#reviews article").filter({ hasText: "Người đánh giá" });
   await review.getByRole("button", { name: "Trả lời", exact: true }).click();
@@ -149,8 +149,8 @@ test("review reactions aggregate across users and sync across views", async ({ p
   try {
     const secondPage = await secondContext.newPage();
     await fixtures(secondPage, reactionStore, 11);
-    for (const tab of [page, secondPage]) {
-      await tab.goto("/dang-nhap?next=%2Fquan%2Fquan-1");
+    for (const [tab, next] of [[page, "/"], [secondPage, "/quan/quan-1"]]) {
+      await tab.goto(new URL(`/dang-nhap?next=${encodeURIComponent(next)}`, baseURL).href);
       await tab.getByLabel("Email", { exact: true }).fill("test@example.com");
       await tab.getByLabel("Mật khẩu", { exact: true }).fill("test-password");
       await tab.getByRole("button", { name: "Đăng nhập", exact: true }).click();
@@ -163,7 +163,6 @@ test("review reactions aggregate across users and sync across views", async ({ p
     await card.getByRole("button", { name: "Yêu thích", exact: true }).click();
     await expect(card.getByRole("status")).toContainText("1 cảm xúc. Yêu thích 1.");
 
-    // The second user sees the first user's reaction and adds another.
     await secondCard.getByRole("button", { name: "Thả cảm xúc", exact: true }).click();
     const palette = secondCard.getByRole("group", { name: "Chọn cảm xúc" });
     expect(await palette.evaluate((node) => {
@@ -173,10 +172,14 @@ test("review reactions aggregate across users and sync across views", async ({ p
     await palette.getByRole("button", { name: "Haha", exact: true }).click();
     await expect(secondCard.getByRole("status")).toContainText("2 cảm xúc. Yêu thích 1, Haha 1.");
 
-    // The first user switches and then removes their reaction.
-    await card.getByRole("button", { name: "Yêu thích", exact: true }).click();
-    await card.getByRole("group", { name: "Chọn cảm xúc" }).getByRole("button", { name: "Wow", exact: true }).click();
-    await expect(card.getByRole("status")).toContainText("2 cảm xúc. Haha 1, Wow 1.");
+    await card.locator(".featured-review-open").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("status")).toContainText("2 cảm xúc.");
+    await dialog.getByRole("button", { name: "Yêu thích", exact: true }).click();
+    await dialog.getByRole("group", { name: "Chọn cảm xúc" }).getByRole("button", { name: "Wow", exact: true }).click();
+    await expect(dialog.getByRole("status")).toContainText("2 cảm xúc. Haha 1, Wow 1.");
+    await page.keyboard.press("Escape");
+    await expect(card.getByRole("button", { name: "Wow", exact: true })).toBeVisible();
     await card.getByRole("button", { name: "Wow", exact: true }).click();
     await card.getByRole("group", { name: "Chọn cảm xúc" }).getByRole("button", { name: "Wow", exact: true }).click();
     await expect(card.getByRole("status")).toContainText("1 cảm xúc. Haha 1.");
@@ -186,9 +189,9 @@ test("review reactions aggregate across users and sync across views", async ({ p
   }
 });
 
-test("place review report submits real payload and keeps errors visible", async ({ page }) => {
+test("featured report submits real payload and keeps errors visible", async ({ page }) => {
   const state = await fixtures(page);
-  await page.goto("/dang-nhap?next=%2Fquan%2Fquan-1");
+  await page.goto("/dang-nhap");
   await page.getByLabel("Email", { exact: true }).fill("test@example.com");
   await page.getByLabel("Mật khẩu", { exact: true }).fill("test-password");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
@@ -224,8 +227,6 @@ test("clickable controls use pointer and the filter is beside the results headin
       await expect(page.getByRole("searchbox")).toHaveCount(0);
     }
     if (path === "/dia-diem") {
-    }
-    if (path === "/dia-diem") {
       await expect(page.locator(".places-heading").getByRole("button", { name: "Bộ lọc" })).toBeVisible();
     }
   }
@@ -237,7 +238,7 @@ test("clickable controls use pointer and the filter is beside the results headin
   for (const radio of await page.getByRole("radio").all()) await expect(radio).toHaveCSS("cursor", "pointer");
 });
 
-test("community reviews render full content and photos", async ({ page }) => {
+test("featured review opens full text, browses photos and restores keyboard focus", async ({ page }) => {
   await fixtures(page);
   const content = "A warm meal after class. ".repeat(12);
   await page.route("**/api/reviews/featured?placeId=1", route => route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, data: [
@@ -262,7 +263,15 @@ test("community reviews render full content and photos", async ({ page }) => {
   await dialog.getByRole("button", { name: "Ảnh trước" }).click();
   await expect(dialog.getByRole("status")).toHaveText("1 / 2");
   await page.setViewportSize({ width: 390, height: 900 });
-  await expect(card).toBeVisible();
+  await dialog.screenshot({ path: "test-results/featured-review-dialog.png" });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toBeFocused();
+  await page.locator(".featured-review-read-more").first().click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("link", { name: "Xem quán và đánh giá" }).click();
+  await expect(page).toHaveURL(/\/quan\/quan-1$/);
+  await expect(dialog).toHaveCount(0);
 });
 
 test("place criteria exclude non-matching restaurants and apply only on submit", async ({ page }) => {
@@ -305,7 +314,7 @@ test("community criterion shows only reviewed places and accepts legacy links", 
   const { places } = await fixtures(page);
   places.slice(1).forEach((place) => { place.reviewCount = 0; place.averageRating = 0; });
 
-  await page.goto("/dia-diem?sort=community_reviews");
+  await page.goto("/?sort=community_reviews");
   const result = page.locator("#places-results");
   await expect(result.locator(".restaurant-card")).toHaveCount(1);
   await page.locator(".filter-trigger").click();
@@ -524,7 +533,6 @@ test("featured reviews show error and empty states without invented entries", as
 
 test("shared dropdown supports keyboard, selected rows and dismissal", async ({ page }) => {
   await fixtures(page);
-  await page.goto("/dia-diem");
   await page.goto("/dia-diem");
   await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -1020,7 +1028,7 @@ test("search, empty results, real pagination, filters and Back preserve URL stat
   await expect(price).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("button", { name: "Áp dụng bộ lọc" }).click();
   await expect(page).toHaveURL(/budget=under30/);
-  await page.goto("/dia-diem?q=zzzz");
+  await page.goto("/?q=zzzz");
   await expect(
     page.getByRole("heading", { name: "Chưa tìm thấy quán hợp ý" }),
   ).toBeVisible();
@@ -1091,7 +1099,7 @@ test("login errors, favorites, profile, write/edit/delete review and report", as
     page.getByRole("button", { name: "Bỏ lưu Cơm Tấm Cây Bàng", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await page
-    .locator(".hp-place")
+    .locator(".restaurant-card")
     .getByRole("link", { name: "Cơm Tấm Cây Bàng", exact: true })
     .click();
   const composer = page.locator(".place-review-composer");
@@ -1248,7 +1256,7 @@ test("card hover keeps text flat and reveals text-link decoration only on intera
   await fixtures(page);
   await page.route("https://images.unsplash.com/photo-1555939594-58d7cb561ad1?**",
     route => route.fulfill({ path: "public/images/catalog-demo/rice.jpg" }));
-  await page.goto("/dia-diem");
+  await page.goto("/");
   const card = page.locator(".restaurant-card").first();
   await expect(card).toBeVisible();
   await card.scrollIntoViewIfNeeded();
@@ -1285,7 +1293,7 @@ test("card hover keeps text flat and reveals text-link decoration only on intera
   });
   expect(centers).toBeLessThan(1);
 });
-test("home hero scene keeps its layers and respects reduced motion", async ({ page, browser }) => {
+test("home illustration stays in place and any animation plays only once", async ({ page, browser }) => {
   await fixtures(page);
   await page.goto("/");
   const story = page.locator(".food-story");
@@ -1311,7 +1319,8 @@ test("home hero scene keeps its layers and respects reduced motion", async ({ pa
   await expect(story.getByRole("button")).toHaveCount(0);
   await expect(story.locator(".food-story-dish img")).toHaveCSS("animation-iteration-count", "1");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(bowl).toHaveCSS("animation-name", "none");
+  await expect.poll(() => inlineOffset(bowl)).toBe(0);
+  await expect(story.locator(".food-story-dish img")).toHaveCSS("animation-name", "none");
 
   const mobile = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 850 } });
   try {
@@ -1349,7 +1358,7 @@ test("home highlights link to the full list with filters beside the heading", as
 
   await page.goto("/lien-he");
   await expect(page.getByRole("heading", { name: "Liên hệ", exact: true })).toBeVisible();
-  await expect(page.locator(".participation-hero")).toHaveCSS("background-color", "rgb(106, 56, 63)");
+  await expect(page.locator(".participation-hero")).toHaveCSS("background-color", "rgb(18, 56, 45)");
 });
 test("responsive pages fit 390px, 768px and 1440px and keep mobile navigation usable", async ({
   page,
@@ -1359,7 +1368,7 @@ test("responsive pages fit 390px, 768px and 1440px and keep mobile navigation us
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/");
-    await expect(page.locator(".hp-place").first()).toBeVisible();
+    await expect(page.locator(".restaurant-card").first()).toBeVisible();
     expect(
       await page.evaluate(
         () =>
@@ -1416,7 +1425,7 @@ test("API failures are honest and hidden places are not rendered publicly", asyn
 }) => {
   const state = await fixtures(page);
   state.fail();
-  await page.goto("/dia-diem");
+  await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Chưa tải được dữ liệu" }),
   ).toBeVisible();
@@ -1445,7 +1454,7 @@ test("hidden places stay hidden and contact confirms only a successful submissio
   await page.getByRole("option", { name: "Báo sai thông tin quán", exact: true }).click();
   const message = "Giờ mở cửa của quán cần cập nhật.";
   await page.getByLabel("Nội dung").fill(message);
-  await expect(page.getByLabel("Nội dung")).toHaveCSS("border-top-color", "rgb(152, 101, 105)");
+  await expect(page.getByLabel("Nội dung")).toHaveCSS("border-top-color", "rgb(114, 156, 97)");
   await page.route("**/api/contact", route => route.fulfill({ status: 503 }));
   await page.getByRole("button", { name: "Gửi góp ý" }).click();
   await expect(page.getByRole("alert")).toContainText("Máy chủ chưa xử lý");
