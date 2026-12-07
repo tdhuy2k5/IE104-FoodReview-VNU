@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Link, Route, Routes } from "react-router-dom";
 import { MainLayout } from "./MainLayout";
+import { HomePage } from "../pages/HomePage";
 import { ExplorePage } from "../pages/ExplorePage";
 import { HomePage } from "../pages/HomePage";
 import { EmptyState } from "../shared/ui/States";

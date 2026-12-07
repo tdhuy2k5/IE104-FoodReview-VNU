@@ -3,11 +3,14 @@ using Dapper;
 
 namespace FoodReview.Api.Data;
 
-internal sealed record ReviewTarget(string Key, int? ReviewId, int PlaceId, string PlaceName)
+internal sealed record ReviewTarget(string Key, int ReviewId, int PlaceId, string PlaceName)
 {
     internal static async Task<ReviewTarget?> FindAsync(
         IDbConnection conn, string target, IDbTransaction? transaction = null, bool allowSample = false)
     {
+        if (!int.TryParse(target, out var reviewId) || reviewId <= 0)
+            return null;
+
         var lockRows = transaction == null ? "" : " FOR SHARE";
         if (!int.TryParse(target, out var reviewId) || reviewId <= 0)
             return null;

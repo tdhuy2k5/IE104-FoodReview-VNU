@@ -35,6 +35,7 @@ IE104-FoodReview-VNU/
 │       │   ├── PlaceDtos.cs
 │       │   ├── RagDtos.cs
 │       │   ├── ReportHistoryDtos.cs  # Dữ liệu lịch sử báo cáo
+│       │   ├── ReportHistoryDtos.cs  # Dữ liệu lịch sử báo cáo
 │       │   ├── ReviewDtos.cs
 │       │   └── ReviewReplyDtos.cs  # Dữ liệu gửi và nhận của phản hồi
 │       ├── Helpers/

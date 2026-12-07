@@ -8,12 +8,14 @@ import { useTilt } from "../../shared/hooks/useTilt";
 export function SaveButton({
   place,
   label = false,
+  text,
 }) {
   const { user } = useAuth(),
     favorite = useFavorites(),
     location = useLocation();
   const saved = favorite.places.some((p) => p.id === place.id),
     pending = favorite.pending.has(place.id);
+  const caption = text ?? (label ? (pending ? "Đang lưu…" : saved ? "Đã lưu quán" : "Lưu quán") : null);
   if (!user)
     return (
       <Link
@@ -22,7 +24,7 @@ export function SaveButton({
         to={`/dang-nhap?next=${encodeURIComponent(location.pathname + location.search)}`}
       >
         <Icon name="bookmark" size={18} />
-        {label && "Lưu quán"}
+        {caption}
       </Link>
     );
   return (
@@ -40,7 +42,7 @@ export function SaveButton({
       onClick={() => void favorite.toggle(place)}
     >
       <Icon name="bookmark" size={18} />
-      {label && (pending ? "Đang lưu…" : saved ? "Đã lưu quán" : "Lưu quán")}
+      {caption}
     </button>
   );
 }
