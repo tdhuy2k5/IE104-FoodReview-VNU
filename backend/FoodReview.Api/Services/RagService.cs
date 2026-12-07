@@ -255,19 +255,43 @@ public class RagService : IRagService
             })).AsList();
         }
 
-        var results = new List<SemanticPlaceResult>();
+        var placeIds = matchedRows.Select(row => row.PlaceId).ToArray();
+        var reviewsByPlace = placeIds.Length == 0
+            ? new Dictionary<int, List<string>>()
+            : (await conn.QueryAsync<PlaceReviewRow>(@"
+                SELECT PlaceId, Text
+                FROM (
+                    SELECT PlaceId, Content || ' (' || Rating || '★)' AS Text,
+                           ROW_NUMBER() OVER (PARTITION BY PlaceId ORDER BY CreatedAt DESC) AS ReviewRank
+                    FROM Reviews
+                    WHERE PlaceId = ANY(@PlaceIds) AND Status = 1
+                ) ranked
+                WHERE ReviewRank <= 3", new { PlaceIds = placeIds }))
+                .GroupBy(row => row.PlaceId)
+                .ToDictionary(group => group.Key, group => group.Take(3).Select(row => row.Text).ToList());
+        var menuByPlace = placeIds.Length == 0
+            ? new Dictionary<int, List<MenuItemDto>>()
+            : (await conn.QueryAsync<PlaceMenuItemRow>(@"
+                SELECT PlaceId, Id, Name, Price, PriceMax, IsAddOn
+                FROM MenuItems
+                WHERE PlaceId = ANY(@PlaceIds)
+                ORDER BY IsAddOn, Name", new { PlaceIds = placeIds }))
+                .GroupBy(row => row.PlaceId)
+                .ToDictionary(group => group.Key, group => group.Select(row => new MenuItemDto
+                {
+                    Id = row.Id,
+                    Name = row.Name,
+                    Price = row.Price,
+                    PriceMax = row.PriceMax,
+                    IsAddOn = row.IsAddOn
+                }).ToList());
+
+        var results = new List<SemanticPlaceResult>(matchedRows.Count);
         foreach (var row in matchedRows)
         {
             int placeId = row.PlaceId;
             double? lat = row.Latitude;
             double? lng = row.Longitude;
-
-            var reviews = (await conn.QueryAsync<string>(@"
-                SELECT Content || ' (' || Rating || '★)'
-                FROM Reviews
-                WHERE PlaceId = @PlaceId AND Status = 1
-                ORDER BY CreatedAt DESC
-                LIMIT 3", new { PlaceId = placeId })).AsList();
 
             results.Add(new SemanticPlaceResult
             {
@@ -286,11 +310,9 @@ public class RagService : IRagService
                 GoogleMapsUrl = GeoHelper.BuildGoogleMapsUrl(lat, lng, (string)row.Name),
                 SimilarityScore = Math.Round(row.SimilarityScore, 4),
                 MatchedContext = row.MatchedContext,
-                HighlightReviews = reviews
+                HighlightReviews = reviewsByPlace.GetValueOrDefault(placeId) ?? new List<string>(),
+                MenuItems = menuByPlace.GetValueOrDefault(placeId) ?? new List<MenuItemDto>()
             });
-            results[^1].MenuItems = (await conn.QueryAsync<MenuItemDto>(
-                "SELECT Id, Name, Price, PriceMax, IsAddOn FROM MenuItems WHERE PlaceId = @PlaceId ORDER BY IsAddOn, Name",
-                new { PlaceId = placeId })).AsList();
         }
 
         return results;
@@ -329,7 +351,12 @@ public class RagService : IRagService
         candidates = FilterByExplicitConstraints(candidates, dish, wantsSoupDish, maxPrice,
             priceMatch.Groups[1].Value == "toi da", area);
         if (request.UserLat.HasValue && request.UserLng.HasValue)
-            candidates = candidates.OrderBy(p => p.DistanceKm ?? double.MaxValue).ThenByDescending(p => p.AverageRating).Take(5).ToList();
+            candidates = candidates
+                .Where(p => p.Latitude.HasValue && p.Longitude.HasValue && p.DistanceKm.HasValue)
+                .OrderBy(p => p.DistanceKm)
+                .ThenByDescending(p => p.AverageRating)
+                .Take(5)
+                .ToList();
         else
             candidates = candidates.Take(5).ToList();
 
@@ -531,4 +558,14 @@ public class RagService : IRagService
         double AverageRating,
         string MatchedContext,
         double SimilarityScore);
+
+    private sealed record PlaceReviewRow(int PlaceId, string Text);
+
+    private sealed record PlaceMenuItemRow(
+        int PlaceId,
+        int Id,
+        string Name,
+        decimal Price,
+        decimal? PriceMax,
+        bool IsAddOn);
 }

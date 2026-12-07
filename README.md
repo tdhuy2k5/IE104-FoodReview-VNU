@@ -73,9 +73,9 @@ Khi API khởi động với Gemini key, backend tự đồng bộ embedding cho
 
 GitHub Actions build backend, kiểm thử và build frontend khi có pull request vào `main`. Khi có cập nhật trên `main`, workflow build image backend lên GHCR và có thể triển khai API cùng PostgreSQL lên EC2 nếu đã cấu hình máy chủ. `docker-compose.prod.yml` lấy `POSTGRES_PASSWORD` và `JWT_KEY` từ tệp `.env` trên máy chủ. Các tài khoản thử có mật khẩu cố định chỉ được tạo khi chạy ở môi trường Development.
 
-### Bản đồ nhúng (tùy chọn)
+### Bản đồ nhúng
 
-Link mở/chỉ đường Google Maps dùng tọa độ của quán và không cần Maps API key. Để hiện bản đồ nhúng ở trang chi tiết, bật **Maps Embed API**, tạo key riêng, giới hạn key cho Maps Embed API và website/referrer của frontend, rồi đặt `VITE_GOOGLE_MAPS_EMBED_API_KEY` trong `frontend/.env.local`. Đây là key công khai phía trình duyệt nên phải áp dụng giới hạn; không dùng Gemini key ở frontend.
+Trang chi tiết luôn nhúng OpenStreetMap khi hồ sơ có tọa độ, không cần API key. Nếu muốn nhúng Google Maps, bật **Maps Embed API**, tạo key riêng, giới hạn key cho Maps Embed API và website/referrer của frontend, rồi đặt `VITE_GOOGLE_MAPS_EMBED_API_KEY` trong cấu hình build/deploy frontend. Đây là key công khai phía trình duyệt nên phải áp dụng giới hạn; không dùng Gemini key ở frontend. Link chỉ đường Google Maps luôn khả dụng khi quán có tọa độ.
 
 ## Dữ liệu và RAG
 
