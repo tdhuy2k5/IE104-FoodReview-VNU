@@ -6,7 +6,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { placesApi } from "../features/places/placesApi";
-import { googleMapsAction, publicPlaceSource } from "../features/places/placeSources";
+import { googleMapsAction, placeMapEmbed, publicPlaceSource } from "../features/places/placeSources";
 import { reviewsApi } from "../features/reviews/reviewsApi";
 import { useResource } from "../shared/hooks/useResource";
 import { positiveInt } from "../features/places/usePlaceFilters";
@@ -117,9 +117,7 @@ export function PlaceDetailPage() {
   const addOns = place.menuItems.filter((item) => item.isAddOn);
   const priceRangeSourceUrl = publicPlaceSource(place.priceRangeSourceUrl);
   const mapsEmbedKey = import.meta.env.VITE_GOOGLE_MAPS_EMBED_API_KEY?.trim();
-  const mapsEmbedUrl = mapsEmbedKey
-    ? `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(mapsEmbedKey)}&q=${encodeURIComponent(map.embedQuery)}`
-    : null;
+  const mapsEmbed = placeMapEmbed(place, mapsEmbedKey);
   const from = safeReturnTo(
     typeof location.state?.from === "string" ? location.state.from : null,
   );
@@ -295,8 +293,16 @@ export function PlaceDetailPage() {
             {map.label}
             <Icon name="arrow" size={17} />
           </a>}
-          {!place.isDemo && mapsEmbedUrl && (
-            <iframe className="place-map-embed" title={`Bản đồ vị trí ${place.name}`} src={mapsEmbedUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+          {!place.isDemo && (
+            <section className="place-map-section" aria-label={`Bản đồ ${place.name}`}>
+              <h3>Bản đồ</h3>
+              {mapsEmbed ? (
+                <>
+                  <iframe className="place-map-embed" title={`Bản đồ vị trí ${place.name}`} src={mapsEmbed.src} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+                  {mapsEmbed.provider === "OpenStreetMap" && <a className="place-map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>}
+                </>
+              ) : <p className="place-map-unavailable">Chưa có tọa độ để hiển thị bản đồ nhúng.</p>}
+            </section>
           )}
           {sourceUrl && sourceUrl !== photoSourceUrl && (
             <p className="sidebar-note">

@@ -11,7 +11,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { readFilters, placeQuery, updateSortOrders } from "../src/features/places/usePlaceFilters";
-import { googleMapsAction } from "../src/features/places/placeSources";
+import { googleMapsAction, placeMapEmbed } from "../src/features/places/placeSources";
 import { pageWindow, Pagination } from "../src/shared/ui/Pagination";
 import { useResource } from "../src/shared/hooks/useResource";
 import { ApiError, getAccessToken, query, request, setAccessToken } from "../src/shared/api/http";
@@ -68,6 +68,19 @@ describe("URL filters and pagination regression", () => {
     expect(new URL(fallback.href).searchParams.get("query")).toBe("Quán cơm, KTX Khu B");
     expect(googleMapsAction({ ...place, googleMapsUrl: "https://maps.app.goo.gl/example" }).label)
       .toBe("Xem trên Google Maps");
+  });
+  it("embeds a keyless interactive map for geocoded places and uses Google Maps when keyed", () => {
+    const place = { name: "Quán kiểm thử", address: "KTX Khu B", latitude: 10.8, longitude: 106.8 };
+    const fallback = placeMapEmbed(place);
+    expect(fallback.provider).toBe("OpenStreetMap");
+    const fallbackUrl = new URL(fallback.src);
+    expect(fallbackUrl.hostname).toBe("www.openstreetmap.org");
+    expect(fallbackUrl.searchParams.get("marker")).toBe("10.8,106.8");
+
+    const keyed = placeMapEmbed(place, "restricted-browser-key");
+    expect(keyed.provider).toBe("Google Maps");
+    expect(new URL(keyed.src).searchParams.get("key")).toBe("restricted-browser-key");
+    expect(placeMapEmbed({ ...place, latitude: null, longitude: null })).toBeNull();
   });
   it("maps budgets and server parameter names without matching formatted price strings", () => {
     const filters = readFilters(

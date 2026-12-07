@@ -40,3 +40,29 @@ export function googleMapsAction(place) {
     embedQuery,
   };
 }
+
+export function placeMapEmbed(place, googleMapsEmbedKey = "") {
+  const key = googleMapsEmbedKey.trim();
+  const map = googleMapsAction(place);
+  if (key) {
+    return {
+      src: `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(key)}&q=${encodeURIComponent(map.embedQuery)}`,
+      provider: "Google Maps",
+    };
+  }
+
+  const latitude = place.latitude;
+  const longitude = place.longitude;
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+
+  const bounds = 0.01;
+  const params = new URLSearchParams({
+    bbox: `${longitude - bounds},${latitude - bounds},${longitude + bounds},${latitude + bounds}`,
+    layer: "mapnik",
+    marker: `${latitude},${longitude}`,
+  });
+  return {
+    src: `https://www.openstreetmap.org/export/embed.html?${params}`,
+    provider: "OpenStreetMap",
+  };
+}
