@@ -4,8 +4,9 @@ import { AdminDashboard } from "../features/admin/AdminDashboard";
 import { EmptyState } from "../shared/ui/States";
 
 export function AdminPage() {
-  const { user } = useAuth();
+  const { user, restoring } = useAuth();
   const location = useLocation();
+  if (restoring) return <div className="container page-space loading-text" role="status">Đang khôi phục phiên đăng nhập…</div>;
   if (!user) return <Navigate replace to={`/dang-nhap?next=${encodeURIComponent(location.pathname + location.search)}`} />;
   if (user.role.toLowerCase() !== "admin") return (
     <div className="container page-space">

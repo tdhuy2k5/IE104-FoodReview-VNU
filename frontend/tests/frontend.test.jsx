@@ -14,14 +14,15 @@ import { readFilters, placeQuery, updateSortOrders } from "../src/features/place
 import { googleMapsAction } from "../src/features/places/placeSources";
 import { pageWindow, Pagination } from "../src/shared/ui/Pagination";
 import { useResource } from "../src/shared/hooks/useResource";
-import { ApiError, query, request, setAccessToken } from "../src/shared/api/http";
+import { ApiError, getAccessToken, query, request, setAccessToken } from "../src/shared/api/http";
 import { reviewsApi } from "../src/features/reviews/reviewsApi";
 import { uploadApi } from "../src/shared/api/uploadApi";
 import { validateImage, safeExternalUrl, safeReturnTo } from "../src/shared/format";
 import { ExplorePage } from "../src/pages/ExplorePage";
 import { PlaceDetailPage } from "../src/pages/PlaceDetailPage";
+import { AccountPage } from "../src/pages/AccountPage";
 import { ToastProvider } from "../src/shared/ui/ToastContext";
-import { AuthProvider } from "../src/features/account/AuthContext";
+import { AuthProvider, useAuth } from "../src/features/account/AuthContext";
 import { FavoritesProvider } from "../src/features/account/FavoritesContext";
 import { Modal } from "../src/shared/ui/Modal";
 const response = (data, status = 200) =>
@@ -372,5 +373,78 @@ describe("Explore integration with test-only API fixtures", () => {
     await within(results).findByRole("heading", { name: "Chưa tải được dữ liệu" });
     expect(screen.queryByRole("heading", { name: place.name })).toBeNull();
     expect(within(results).getByRole("button", { name: "Thử lại" })).not.toBeNull();
+  });
+});
+describe("Session persistence across reloads", () => {
+  const makeJwt = (expSeconds) => {
+    const header = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+    const payload = btoa(JSON.stringify({ exp: expSeconds }));
+    return `${header}.${payload}.sig`;
+  };
+
+  it("persists and clears the access token in localStorage", () => {
+    const token = makeJwt(Math.floor(Date.now() / 1000) + 3600);
+    setAccessToken(token);
+    expect(getAccessToken()).toBe(token);
+    expect(window.localStorage.getItem("foodreview_access_token")).toBe(token);
+    setAccessToken(null);
+    expect(getAccessToken()).toBeNull();
+    expect(window.localStorage.getItem("foodreview_access_token")).toBeNull();
+  });
+
+  it("restores the authenticated user on mount and keeps AccountPage from redirecting", async () => {
+    const token = makeJwt(Math.floor(Date.now() / 1000) + 3600);
+    setAccessToken(token);
+    const fetcher = vi.fn(async (url) => {
+      if (url.includes("/auth/me")) {
+        return response({ id: 2, email: "sv@uit.edu.vn", displayName: "Minh Hoàng", role: "User" });
+      }
+      if (url.includes("/favorites")) return response([]);
+      return response([]);
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    render(
+      <MemoryRouter initialEntries={["/tai-khoan"]}>
+        <ToastProvider>
+          <AuthProvider>
+            <FavoritesProvider>
+              <Routes>
+                <Route path="/tai-khoan" element={<AccountPage />} />
+                <Route path="/dang-nhap" element={<div>Login Page</div>} />
+              </Routes>
+            </FavoritesProvider>
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Đang khôi phục phiên đăng nhập…")).not.toBeNull();
+    await screen.findByRole("heading", { name: /Chào Minh Hoàng/ });
+    expect(screen.queryByText("Login Page")).toBeNull();
+  });
+
+  it("clears an expired stored token without calling /auth/me", async () => {
+    const expiredToken = makeJwt(Math.floor(Date.now() / 1000) - 60);
+    setAccessToken(expiredToken);
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+
+    function Probe() {
+      const { user, restoring } = useAuth();
+      return <span>{restoring ? "restoring" : user ? "authed" : "guest"}</span>;
+    }
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      </ToastProvider>,
+    );
+
+    expect(screen.getByText("guest")).not.toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(getAccessToken()).toBeNull();
   });
 });

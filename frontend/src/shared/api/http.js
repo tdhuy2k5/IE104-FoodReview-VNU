@@ -1,9 +1,28 @@
 import { avatarPresets } from "../avatarPresets";
 
 const base = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
-let accessToken = null;
+const TOKEN_STORAGE_KEY = "foodreview_access_token";
+
+function readStoredToken() {
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+let accessToken = readStoredToken();
+export function getAccessToken() {
+  return accessToken;
+}
 export function setAccessToken(token) {
-  accessToken = token;
+  accessToken = token || null;
+  try {
+    if (accessToken) window.localStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
+    else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    /* Ignore storage access errors in restricted browser contexts. */
+  }
 }
 export class ApiError extends Error {
   constructor(message, status, fields) {

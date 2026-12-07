@@ -9,8 +9,14 @@ import { Icon } from "../shared/ui/Icon";
 export function AccountPage({
   tab = "profile",
 }) {
-  const { user } = useAuth(),
+  const { user, restoring } = useAuth(),
     location = useLocation();
+  if (restoring)
+    return (
+      <div className="container page-space loading-text" role="status">
+        Đang khôi phục phiên đăng nhập…
+      </div>
+    );
   if (!user)
     return (
       <Navigate
