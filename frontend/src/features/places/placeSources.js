@@ -55,14 +55,12 @@ export function placeMapEmbed(place, googleMapsEmbedKey = "") {
   const longitude = place.longitude;
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
 
-  const bounds = 0.01;
-  const params = new URLSearchParams({
-    bbox: `${longitude - bounds},${latitude - bounds},${longitude + bounds},${latitude + bounds}`,
-    layer: "mapnik",
-    marker: `${latitude},${longitude}`,
-  });
+  // Match the iframe URL produced by Google Maps' "Share or embed map" flow.
+  // This share embed works without an API key; the Embed API v1 path above
+  // remains available when the project configures one.
+  const coordinates = encodeURIComponent(`${latitude},${longitude}`);
   return {
-    src: `https://www.openstreetmap.org/export/embed.html?${params}`,
-    provider: "OpenStreetMap",
+    src: `https://www.google.com/maps/embed?origin=mfe&pb=!1m3!2m1!1s${coordinates}!6i16`,
+    provider: "Google Maps",
   };
 }

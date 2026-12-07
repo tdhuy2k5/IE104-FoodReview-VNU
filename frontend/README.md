@@ -54,7 +54,7 @@ Danh sách quán sử dụng `Search`, `AreaIds`, `CategoryIds`, `MinPrice`, `Ma
 
 - Gemini API key chỉ cấu hình ở Backend qua `Gemini__ApiKey` hoặc `GEMINI_API_KEY` trong Docker Compose. Khi key có mặt, API đồng bộ các embedding còn thiếu hoặc thuộc model cũ lúc khởi động; không có MCP server trong repository hiện tại.
 - Nếu chưa có Gemini key, chatbot vẫn có thể trả kết quả từ fallback tìm kiếm từ khóa, nhưng không sinh câu trả lời Gemini hoặc dùng semantic vector search.
-- Trang chi tiết nhúng OpenStreetMap theo tọa độ nếu chưa có Maps API key; khi có `VITE_GOOGLE_MAPS_EMBED_API_KEY`, dùng Google Maps Embed API. Link directions vẫn mở Google Maps. Key nhúng là public nên cần giới hạn website/referrer và API trong Google Cloud.
+- Trang chi tiết nhúng bản đồ Google Maps theo tọa độ từ iframe chia sẻ khi chưa có API key; khi cấu hình `VITE_GOOGLE_MAPS_EMBED_API_KEY`, dùng Google Maps Embed API v1. Link chỉ đường vẫn mở Google Maps. API key nhúng là public nên cần giới hạn website/referrer và API trong Google Cloud.
 - Backend có thể lưu liên kết Google Maps hoặc dựng một liên kết từ tọa độ đã lưu. Trang chi tiết chọn cách mở Maps theo dữ liệu của quán.
 
 ## Tính năng và giới hạn hiện tại

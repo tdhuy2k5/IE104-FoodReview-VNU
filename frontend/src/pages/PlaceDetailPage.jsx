@@ -299,7 +299,6 @@ export function PlaceDetailPage() {
               {mapsEmbed ? (
                 <>
                   <iframe className="place-map-embed" title={`Bản đồ vị trí ${place.name}`} src={mapsEmbed.src} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
-                  {mapsEmbed.provider === "OpenStreetMap" && <a className="place-map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>}
                 </>
               ) : <p className="place-map-unavailable">Chưa có tọa độ để hiển thị bản đồ nhúng.</p>}
             </section>
