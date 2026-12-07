@@ -69,13 +69,14 @@ describe("URL filters and pagination regression", () => {
     expect(googleMapsAction({ ...place, googleMapsUrl: "https://maps.app.goo.gl/example" }).label)
       .toBe("Xem trên Google Maps");
   });
-  it("embeds a keyless interactive map for geocoded places and uses Google Maps when keyed", () => {
+  it("embeds a keyless Google Maps share view and uses the Embed API when keyed", () => {
     const place = { name: "Quán kiểm thử", address: "KTX Khu B", latitude: 10.8, longitude: 106.8 };
     const fallback = placeMapEmbed(place);
-    expect(fallback.provider).toBe("OpenStreetMap");
+    expect(fallback.provider).toBe("Google Maps");
     const fallbackUrl = new URL(fallback.src);
-    expect(fallbackUrl.hostname).toBe("www.openstreetmap.org");
-    expect(fallbackUrl.searchParams.get("marker")).toBe("10.8,106.8");
+    expect(fallbackUrl.hostname).toBe("www.google.com");
+    expect(fallbackUrl.pathname).toBe("/maps/embed");
+    expect(fallbackUrl.searchParams.get("pb")).toContain("10.8,106.8");
 
     const keyed = placeMapEmbed(place, "restricted-browser-key");
     expect(keyed.provider).toBe("Google Maps");

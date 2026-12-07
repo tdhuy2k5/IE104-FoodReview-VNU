@@ -176,10 +176,13 @@ public class RagService : IRagService
         FindPlacesAsync(query, userLat, userLng, topK, false, ct);
 
     private async Task<List<SemanticPlaceResult>> FindPlacesAsync(
-        string query, double? userLat, double? userLng, int topK, bool browseCatalog, CancellationToken ct)
+        string query, double? userLat, double? userLng, int topK, bool browseCatalog, CancellationToken ct,
+        bool useSemanticSearch = true)
     {
         using var conn = _dbFactory.CreateConnection();
-        var queryVector = await _gemini.GetEmbeddingAsync($"task: search result | query: {query}", ct);
+        var queryVector = useSemanticSearch
+            ? await _gemini.GetEmbeddingAsync($"task: search result | query: {query}", ct)
+            : null;
 
         List<SemanticSearchRow> matchedRows = new();
 
@@ -345,9 +348,11 @@ public class RagService : IRagService
         decimal? maxPrice = priceMatch.Success && decimal.TryParse(priceMatch.Groups[2].Value.Replace(".", "").Replace(",", ""), out var price)
             ? price * (priceMatch.Groups[3].Success ? 1000 : 1) : null;
         var area = Regex.Match(query, @"ktx\s*(?:khu\s*)?([ab])\b");
-        var browseCatalog = dish is not null || wantsSoupDish || maxPrice.HasValue || area.Success ||
+        var hasUserLocation = request.UserLat.HasValue && request.UserLng.HasValue;
+        var browseCatalog = hasUserLocation || dish is not null || wantsSoupDish || maxPrice.HasValue || area.Success ||
             query.Contains("danh gia cao", StringComparison.Ordinal);
-        var candidates = await FindPlacesAsync(request.Message, request.UserLat, request.UserLng, 100, browseCatalog, ct);
+        var candidates = await FindPlacesAsync(request.Message, request.UserLat, request.UserLng,
+            browseCatalog ? 500 : 100, browseCatalog, ct, useSemanticSearch: !browseCatalog);
         candidates = FilterByExplicitConstraints(candidates, dish, wantsSoupDish, maxPrice,
             priceMatch.Groups[1].Value == "toi da", area);
         if (request.UserLat.HasValue && request.UserLng.HasValue)
@@ -368,6 +373,12 @@ public class RagService : IRagService
                 _gemini.IsConfigured
             );
         }
+        if (browseCatalog)
+            return new ChatResponse(
+                BuildStructuredReply(candidates, dish, wantsSoupDish, maxPrice,
+                    priceMatch.Groups[1].Value == "toi da"),
+                candidates,
+                _gemini.IsConfigured);
         if (!_gemini.IsConfigured)
             return new ChatResponse(BuildFallbackReply(candidates), candidates, false);
 
@@ -481,6 +492,32 @@ public class RagService : IRagService
     private static string BuildFallbackReply(IReadOnlyList<SemanticPlaceResult> places) =>
         "Dựa trên thông tin hiện có, đây là một số quán phù hợp với yêu cầu của bạn: " +
         string.Join("; ", places.Select(p => $"{p.Name} ({FormatPrice(p.PriceMin, p.PriceMax)}, {p.AreaName})")) + ".";
+
+    private static string BuildStructuredReply(
+        IReadOnlyList<SemanticPlaceResult> places, string[]? dish, bool wantsSoupDish,
+        decimal? maxPrice, bool inclusivePrice)
+    {
+        var soupTerms = new[] { "bun", "pho", "mi", "hu tieu", "banh canh" };
+        var summaries = places.Select(place =>
+        {
+            var details = new List<string> { place.AreaName };
+            var matchingItems = place.MenuItems.Where(item => !item.IsAddOn &&
+                (dish is null || MenuItemMatches(item.Name, dish)) &&
+                (!wantsSoupDish || MenuItemMatches(item.Name, soupTerms)) &&
+                (!maxPrice.HasValue || (item.PriceMax ?? item.Price) > 0 &&
+                    (inclusivePrice ? (item.PriceMax ?? item.Price) <= maxPrice : (item.PriceMax ?? item.Price) < maxPrice)))
+                .Take(2)
+                .ToList();
+            if (matchingItems.Count > 0)
+                details.Add(string.Join(", ", matchingItems.Select(FormatMenuItem)));
+            else
+                details.Add(FormatPrice(place.PriceMin, place.PriceMax));
+            if (place.DistanceKm.HasValue)
+                details.Add($"cách bạn {place.DistanceKm.Value:0.00} km");
+            return $"{place.Name} ({string.Join(" · ", details)})";
+        });
+        return "Theo dữ liệu quán hiện có, bạn có thể tham khảo: " + string.Join("; ", summaries) + ".";
+    }
 
     private static string FormatPrice(decimal min, decimal max) => min <= 0 || max <= 0
         ? "chưa có giá" : min == max ? $"{min:N0}đ" : $"{min:N0}–{max:N0}đ";
