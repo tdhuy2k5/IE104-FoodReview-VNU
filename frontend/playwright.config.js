@@ -10,7 +10,6 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL,
-    channel: "msedge",
     headless: true,
     viewport: { width: 1440, height: 1000 },
     screenshot: "only-on-failure",

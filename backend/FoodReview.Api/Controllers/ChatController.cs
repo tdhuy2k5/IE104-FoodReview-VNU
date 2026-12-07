@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using FoodReview.Api.DTOs;
+using FoodReview.Api.Helpers;
 using FoodReview.Api.Services;
 
 namespace FoodReview.Api.Controllers;
@@ -24,6 +25,12 @@ public class ChatController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ApiResponse<ChatResponse>>> Ask([FromBody] ChatRequest request, CancellationToken ct)
     {
+        if (!GeoHelper.HasValidOptionalCoordinatePair(request.UserLat, request.UserLng))
+        {
+            return BadRequest(new ApiResponse<ChatResponse>(false,
+                "Vị trí cần có đủ vĩ độ và kinh độ hợp lệ."));
+        }
+
         var result = await _ragService.AskAsync(request, ct);
         return Ok(new ApiResponse<ChatResponse>(true, "Phản hồi từ trợ lý AI thành công.", result));
     }

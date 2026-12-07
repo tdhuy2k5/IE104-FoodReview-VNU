@@ -140,7 +140,72 @@ test("home assistant opens and reads the chat API response", async ({ page }) =>
   await expect(panel.getByText("Đây là quán có thực đơn phù hợp.")).toBeVisible();
   await expect(panel.getByText("Chưa có khoảng giá")).toBeVisible();
   await expect(panel.getByRole("link", { name: "Cơm Tấm Cây Bàng" })).toHaveAttribute("href", "/quan/quan-1");
-  await expect(panel.getByRole("link", { name: "Xem đường đi trên Google Maps" })).toHaveAttribute("href", /www\.google\.com\/maps\//);
+  const mapLink = panel.getByRole("link", { name: "Tìm trên Google Maps" });
+  await expect(mapLink).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=10.878,106.806");
+});
+
+test("place detail embeds the exact coordinates used by its Google Maps directions", async ({ page }) => {
+  const { places } = await fixtures(page);
+  await page.goto("/quan/quan-1");
+
+  const map = page.getByTitle(`Bản đồ vị trí ${places[0].name}`);
+  await expect(map).toBeVisible();
+  const embed = new URL(await map.getAttribute("src"));
+  expect(embed.hostname).toBe("www.google.com");
+  expect(embed.pathname).toBe("/maps/embed");
+  expect(embed.searchParams.get("pb")).toContain("10.8801,106.7792");
+
+  const directions = page.getByRole("link", { name: "Chỉ đường", exact: true });
+  const destination = new URL(await directions.getAttribute("href")).searchParams.get("destination");
+  expect(destination).toBe("10.8801,106.7792");
+});
+
+test("place detail without coordinates embeds a name search and never invents directions", async ({ page }) => {
+  const { places } = await fixtures(page);
+  await page.route("**/api/places/slug/quan-1", (route) => route.fulfill({
+    json: { success: true, message: "Test fixture", data: {
+      ...places[0], latitude: null, longitude: null, googleMapsUrl: null,
+      address: "Địa chỉ kiểm thử, KTX Khu B", menuItems: [],
+    } },
+  }));
+  await page.goto("/quan/quan-1");
+
+  const map = page.getByTitle(`Bản đồ vị trí ${places[0].name}`);
+  await expect(map).toBeVisible();
+  const embed = new URL(await map.getAttribute("src"));
+  expect(embed.pathname).toBe("/maps");
+  expect(embed.searchParams.get("output")).toBe("embed");
+  expect(embed.searchParams.get("q")).toContain(places[0].name);
+  expect(embed.searchParams.get("q")).toContain("KTX Khu B");
+  await expect(page.getByText("Chưa có tọa độ chính xác; bản đồ hiển thị kết quả tìm kiếm theo tên và địa chỉ.")).toBeVisible();
+
+  const mapLink = page.getByRole("link", { name: "Tìm trên Google Maps", exact: true });
+  await expect(mapLink).toHaveAttribute("href", /maps\/search\//);
+  await expect(mapLink).not.toHaveAttribute("href", /maps\/dir\//);
+});
+
+test("assistant submits Enter and sends coordinates only after location permission", async ({ page, context }) => {
+  await fixtures(page);
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 10.8753844, longitude: 106.7993009 });
+  let payload;
+  await page.route("**/api/chat", async (route) => {
+    payload = route.request().postDataJSON();
+    await route.fulfill({ json: { success: true, data: {
+      reply: "Đã sắp xếp theo khoảng cách.", isGeminiConfigured: false, suggestedPlaces: [],
+    } } });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Hỏi trợ lý ẩm thực", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Trợ lý ẩm thực" });
+  await panel.getByRole("button", { name: "Cho phép dùng vị trí để tìm quán gần tôi" }).click();
+  await expect(panel.getByRole("status")).toContainText("Đã bật gợi ý theo vị trí");
+  const composer = panel.getByRole("textbox", { name: "Câu hỏi về quán ăn" });
+  await composer.fill("Quán nào gần tôi nhất?");
+  await composer.press("Enter");
+  await expect(panel.getByText("Đã sắp xếp theo khoảng cách.")).toBeVisible();
+  expect(payload).toEqual({ message: "Quán nào gần tôi nhất?", userLat: 10.8753844, userLng: 106.7993009 });
 });
 
 test("review reactions aggregate across users and sync across views", async ({ page, browser, baseURL }) => {
@@ -1246,7 +1311,6 @@ test("profile saves a mascot avatar and restores it on sign-in", async ({ page }
   await signIn();
   await expect(header).toHaveAttribute("src", "/images/participation/bap.jpg");
   await page.goto("/tai-khoan");
-  await signIn();
   await expect(bap).toBeChecked();
 });
 

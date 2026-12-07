@@ -92,6 +92,29 @@ describe("URL filters and pagination regression", () => {
     expect(new URL(result.href).searchParams.get("query")).toBe("Quán cơm, KTX Khu B");
     expect(new URL(result.href).searchParams.get("query")).not.toContain("0,0");
   });
+  it("falls back to a name search for partial or out-of-range coordinates", () => {
+    for (const invalidPlace of [
+      { latitude: 10.8, longitude: null },
+      { latitude: null, longitude: 106.8 },
+      { latitude: 91, longitude: 106.8 },
+      { latitude: 10.8, longitude: 181 },
+      { latitude: Number.NaN, longitude: 106.8 },
+    ]) {
+      const place = {
+        name: "Quán kiểm thử",
+        address: "KTX Khu B",
+        googleMapsUrl: "https://www.google.com/maps/dir/?api=1&destination=0%2C0",
+        ...invalidPlace,
+      };
+      const action = googleMapsAction(place);
+      expect(action.label).toBe("Tìm trên Google Maps");
+      expect(new URL(action.href).pathname).toBe("/maps/search/");
+      expect(new URL(action.href).searchParams.get("query")).toBe("Quán kiểm thử, KTX Khu B");
+      const embed = placeMapEmbed(place);
+      expect(embed.isSearch).toBe(true);
+      expect(new URL(embed.src).searchParams.get("q")).toBe("Quán kiểm thử, KTX Khu B");
+    }
+  });
   it("embeds a keyless Google Maps share view and uses the Embed API when keyed", () => {
     const place = { name: "Quán kiểm thử", address: "KTX Khu B", latitude: 10.8, longitude: 106.8 };
     const fallback = placeMapEmbed(place);
@@ -185,6 +208,29 @@ describe("Food assistant keyboard behavior", () => {
 
     expect(fireEvent.keyDown(composer, { key: "Enter", code: "Enter", shiftKey: true })).toBe(true);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("does not submit an unfinished IME composition or a one-character message", async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    render(<MemoryRouter><FoodAssistant /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Hỏi quán ăn" }));
+    const composer = screen.getByRole("textbox", { name: "Câu hỏi về quán ăn" });
+    fireEvent.change(composer, { target: { value: "a" } });
+    fireEvent.keyDown(composer, { key: "Enter", code: "Enter", isComposing: true });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(composer.value).toBe("a");
+  });
+  it("shows server failure without losing the sent prompt", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      new Response("<html>unavailable</html>", { status: 503 }),
+    ));
+    render(<MemoryRouter><FoodAssistant /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Hỏi quán ăn" }));
+    const composer = screen.getByRole("textbox", { name: "Câu hỏi về quán ăn" });
+    fireEvent.change(composer, { target: { value: "Quán cơm gần tôi" } });
+    fireEvent.keyDown(composer, { key: "Enter", code: "Enter" });
+    expect(await screen.findByText("Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại sau.")).toBeTruthy();
+    expect(screen.getByText("Quán cơm gần tôi", { exact: true })).toBeTruthy();
   });
 });
 

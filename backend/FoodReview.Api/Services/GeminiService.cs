@@ -110,11 +110,15 @@ public class GeminiService : IGeminiService
             generationConfig = new
             {
                 temperature = 0.4,
-                maxOutputTokens = 320
+                maxOutputTokens = 320,
+                thinkingConfig = new
+                {
+                    thinkingLevel = "MINIMAL"
+                }
             }
         };
         using var generationCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        generationCts.CancelAfter(TimeSpan.FromSeconds(5));
+        generationCts.CancelAfter(TimeSpan.FromSeconds(8));
         var generationToken = generationCts.Token;
 
         try
@@ -156,7 +160,7 @@ public class GeminiService : IGeminiService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            _logger.LogWarning("Gemini Chat API exceeded the 5-second response budget.");
+            _logger.LogWarning("Gemini Chat API exceeded the 8-second response budget.");
             return "Xin lỗi, dịch vụ AI đang phản hồi chậm. Bạn thử lại nhé.";
         }
         catch (Exception ex)

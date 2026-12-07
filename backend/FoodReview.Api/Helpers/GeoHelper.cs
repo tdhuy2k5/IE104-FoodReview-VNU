@@ -23,11 +23,12 @@ public static class GeoHelper
         END";
 
     /// <summary>
-    /// Tính khoảng cách Haversine bằng C# (đơn vị km, làm tròn 2 chữ số thập phân).
+    /// Tính khoảng cách Haversine bằng C# (km, giữ độ chính xác để sắp xếp; giao diện tự định dạng khi hiển thị).
     /// </summary>
     public static double? CalculateDistanceKm(double? lat1, double? lng1, double? lat2, double? lng2)
     {
-        if (!lat1.HasValue || !lng1.HasValue || !lat2.HasValue || !lng2.HasValue)
+        if (!HasValidOptionalCoordinatePair(lat1, lng1) || !HasValidOptionalCoordinatePair(lat2, lng2) ||
+            !lat1.HasValue || !lng1.HasValue || !lat2.HasValue || !lng2.HasValue)
             return null;
 
         var dLat = ToRadians(lat2.Value - lat1.Value);
@@ -37,8 +38,20 @@ public static class GeoHelper
                 Math.Cos(ToRadians(lat1.Value)) * Math.Cos(ToRadians(lat2.Value)) *
                 Math.Sin(dLng / 2) * Math.Sin(dLng / 2);
 
+        a = Math.Clamp(a, 0, 1);
         var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
-        return Math.Round(EarthRadiusKm * c, 2);
+        return EarthRadiusKm * c;
+    }
+
+    /// <summary>
+    /// An absent position is allowed; a supplied position must contain both finite, in-range coordinates.
+    /// </summary>
+    public static bool HasValidOptionalCoordinatePair(double? latitude, double? longitude)
+    {
+        if (!latitude.HasValue && !longitude.HasValue) return true;
+        return latitude.HasValue && longitude.HasValue &&
+            double.IsFinite(latitude.Value) && double.IsFinite(longitude.Value) &&
+            latitude.Value is >= -90 and <= 90 && longitude.Value is >= -180 and <= 180;
     }
 
     /// <summary>
