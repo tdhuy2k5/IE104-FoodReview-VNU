@@ -80,4 +80,11 @@ npx.cmd playwright test
 
 Bản giao diện Stitch gốc được lưu tại [legacy/code.original.html](legacy/code.original.html) để đối chiếu thiết kế.
 
-Triển khai nội dung `dist/` trên static host có SPA fallback về `index.html` để link trực tiếp hoạt động. Nếu gọi API khác origin, đặt `VITE_API_BASE_URL=https://your-api.example/api` trước build và dùng HTTPS phù hợp. Vite proxy chỉ dùng trong phát triển, không tự đi theo bản build. Không thay đổi cấu hình Backend để host Frontend.
+### Vercel
+
+- Khi import repository vào Vercel, đặt **Root Directory** là `frontend`; Vercel tự nhận diện Vite và build thư mục `dist`.
+- `vercel.json` chuyển tiếp `/api/*` và `/uploads/*` tới backend, sau đó dùng `index.html` làm SPA fallback. Frontend tiếp tục gọi `/api`, không cần đặt URL localhost hay thêm Gemini API key vào Vercel.
+- Backend dùng HTTPS tại `https://foodreview-vnu.duckdns.org`; endpoint `/api/areas` đã được kiểm tra trả HTTP 200 với chứng chỉ hợp lệ. Vercel proxy `/api/*` và `/uploads/*` qua kết nối HTTPS này.
+- Nếu GitHub repo thuộc tài khoản cá nhân khác, chủ repo cần kết nối Git Integration của Vercel. Nếu deploy bằng tài khoản Vercel của cộng tác viên, có thể deploy source từ `frontend` bằng `npx.cmd vercel login`, `npx.cmd vercel` (preview), và `npx.cmd vercel --prod` (production). Thư mục liên kết `.vercel` là cục bộ và không đưa vào Git.
+
+Với static host khác, triển khai nội dung `dist/` và cấu hình SPA fallback về `index.html`. Nếu gọi API khác origin, đặt `VITE_API_BASE_URL=https://your-api.example/api` trước build. Vite proxy chỉ dùng trong phát triển, không tự đi theo bản build.
