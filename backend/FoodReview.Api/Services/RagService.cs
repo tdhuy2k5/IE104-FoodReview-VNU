@@ -501,13 +501,16 @@ public class RagService : IRagService
         var summaries = places.Select(place =>
         {
             var details = new List<string> { place.AreaName };
-            var matchingItems = place.MenuItems.Where(item => !item.IsAddOn &&
-                (dish is null || MenuItemMatches(item.Name, dish)) &&
-                (!wantsSoupDish || MenuItemMatches(item.Name, soupTerms)) &&
-                (!maxPrice.HasValue || (item.PriceMax ?? item.Price) > 0 &&
-                    (inclusivePrice ? (item.PriceMax ?? item.Price) <= maxPrice : (item.PriceMax ?? item.Price) < maxPrice)))
-                .Take(2)
-                .ToList();
+            var hasMenuConstraint = dish is not null || wantsSoupDish || maxPrice.HasValue;
+            var matchingItems = hasMenuConstraint
+                ? place.MenuItems.Where(item => !item.IsAddOn &&
+                    (dish is null || MenuItemMatches(item.Name, dish)) &&
+                    (!wantsSoupDish || MenuItemMatches(item.Name, soupTerms)) &&
+                    (!maxPrice.HasValue || (item.PriceMax ?? item.Price) > 0 &&
+                        (inclusivePrice ? (item.PriceMax ?? item.Price) <= maxPrice : (item.PriceMax ?? item.Price) < maxPrice)))
+                    .Take(2)
+                    .ToList()
+                : new List<MenuItemDto>();
             if (matchingItems.Count > 0)
                 details.Add(string.Join(", ", matchingItems.Select(FormatMenuItem)));
             else
