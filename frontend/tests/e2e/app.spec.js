@@ -177,7 +177,7 @@ test("place detail without coordinates embeds a name search and never invents di
   expect(embed.searchParams.get("output")).toBe("embed");
   expect(embed.searchParams.get("q")).toContain(places[0].name);
   expect(embed.searchParams.get("q")).toContain("KTX Khu B");
-  await expect(page.getByText("Chưa có tọa độ chính xác; bản đồ hiển thị kết quả tìm kiếm theo tên và địa chỉ.")).toBeVisible();
+  await expect(page.getByText("Chưa có tọa độ chính xác; bản đồ hiển thị kết quả tìm kiếm theo tên và địa chỉ.")).toHaveCount(0);
 
   const mapLink = page.getByRole("link", { name: "Tìm trên Google Maps", exact: true });
   await expect(mapLink).toHaveAttribute("href", /maps\/search\//);
