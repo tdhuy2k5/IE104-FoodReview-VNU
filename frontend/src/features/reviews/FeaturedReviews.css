@@ -1,12 +1,13 @@
 .featured-reviews {
   --book-edge-side: clamp(33px, 4.8vw, 67px);
   --book-inline-outset: clamp(6px, 1vw, 14px);
-  --book-closed-width: calc(50% - var(--book-edge-side) - 1px);
-  --book-height: clamp(35rem, 48vw, 40rem);
+  --book-closed-width: calc(50cqw + var(--book-inline-outset) - var(--book-edge-side) - 1px);
+  --book-height: calc(var(--book-closed-width) * 1302 / 1208);
   --book-paper-depth: clamp(30px, 4.2vw, 58px);
   --book-folded-scale: .055;
   padding-block: 20px 28px;
 }
+.featured-reviews > .container { container-type: inline-size; }
 .featured-reviews-heading {
   display: flex; justify-content: space-between; align-items: center; gap: 24px;
   margin-bottom: 18px; padding: 22px 26px;
@@ -33,7 +34,7 @@
 }
 .featured-book-toggle {
   position: relative;
-  width: calc(var(--book-closed-width) + var(--book-inline-outset));
+  width: var(--book-closed-width);
   block-size: var(--book-height);
   margin: 0 auto 20px;
   box-shadow:
@@ -67,6 +68,20 @@
 .featured-book-toggle:focus-visible {
   outline: 3px solid #617d4e;
   outline-offset: 4px;
+}
+.featured-book-front:has(.featured-book-cover-art) {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.featured-book-front:has(.featured-book-cover-art)::before { content: none; }
+.featured-book-cover-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .featured-review-card {
   min-width: 0; padding: 18px; border: 1px solid #dce2d1; border-radius: 16px; background: #fcfaf6;
@@ -199,15 +214,15 @@
 }
 .featured-book-cover {
   --book-edge-depth: clamp(27px, 3vw, 41px);
-  --book-edge-fill: #f1e7cb;
+  --book-edge-fill: #f7e3b2;
   position: relative;
   isolation: isolate;
   block-size: var(--book-height);
   padding: 12px var(--book-edge-side) var(--book-edge-depth);
-  border: 1px solid #244332;
+  border: 1px solid #48643a;
   border-radius: 18px 18px 13px 13px;
-  background: linear-gradient(90deg, #395744, #263d31 48%, #162b23 50%, #3d5d4a 55%, #2d4738);
-  box-shadow: 0 5px 0 #1d392e, 0 17px 29px #283e3038, inset 0 0 0 2px #829075;
+  background: linear-gradient(90deg, #638744, #526f39 48%, #344e2d 50%, #6d9148 55%, #54743c);
+  box-shadow: 0 5px 0 #3b542e, 0 17px 29px #283e3038, inset 0 0 0 2px #a0af60;
 }
 .featured-book-content[data-book-state="open"] .featured-book-cover {
   animation: featured-book-unfold var(--book-fold-duration) cubic-bezier(.42, 0, .25, 1) backwards;
@@ -283,7 +298,7 @@
   border-radius: 24px 24px 12px 12px / 14px 14px 7px 7px;
   background:
     linear-gradient(90deg, #745c3320, transparent 8% 38%, #8e714325 45%, #72593765 49.8%, #fffdf0 50.2%, #dfd0af78 52%, transparent 62% 93%, #70583829),
-    radial-gradient(ellipse at 22% 0%, #fffdf3, #f9f2df 75%, #e9dbc0);
+    radial-gradient(ellipse at 22% 0%, #fff8e5, #faedcd 75%, #efd8a7);
   box-shadow: 0 2px 0 #bca784, 0 5px 8px #5c472656, inset 0 0 0 3px #fffaf025;
   perspective: 1250px;
 }
@@ -513,7 +528,7 @@
   .featured-book-spread[data-turning] { overflow: clip; }
   .featured-book-spread[data-turning] .featured-book-pages {
     border-radius: inherit;
-    background: radial-gradient(ellipse at top, #fff9e9, #f4e7ca 85%);
+    background: radial-gradient(ellipse at top, #fff8e5, #f7e5bd 85%);
     transform-origin: left center;
     backface-visibility: hidden;
     --mobile-angle: 88deg;
@@ -542,12 +557,11 @@
 @media (max-width: 650px) {
   .featured-reviews {
     --book-edge-side: 14px;
-    --book-closed-width: calc(100% - 2 * var(--book-edge-side) - 2px);
+    --book-closed-width: calc(100cqw + 2 * var(--book-inline-outset));
     --book-mobile-photo-height: clamp(7.5rem, 44vw, 13rem);
-    --book-height: calc(var(--book-mobile-photo-height) + 40rem);
     --book-folded-scale: .08;
   }
-  .featured-book-toggle { width: calc(var(--book-closed-width) + 2 * var(--book-inline-outset)); }
+  .featured-book-toggle { margin-inline: calc(-1 * var(--book-inline-outset)); }
   .featured-book-rotation { top: 0; translate: -50% 0; }
   .featured-book-cover { --book-edge-depth: 25px; transform-origin: center top; }
   .featured-book-cover::before {
@@ -561,13 +575,15 @@
   .featured-book-index .featured-book-index-arrow { display: inline-grid; width: 44px; height: 44px; }
   .featured-book-index-arrow[aria-disabled="true"] { opacity: 0.5; cursor: default; }
   .featured-book-spread {
-    background: radial-gradient(ellipse at top, #fff9e9, #f4e7ca 85%);
+    background: radial-gradient(ellipse at top, #fff8e5, #f7e5bd 85%);
   }
   .featured-book-pages {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: calc(var(--book-mobile-photo-height) + 8.25rem) minmax(0, 1fr);
+    grid-template-rows: max-content minmax(22rem, 1fr);
     gap: 10px;
     padding: var(--book-page-padding);
+    min-block-size: 0;
+    overflow: auto;
   }
   .featured-book-cover[data-menu-expanded="true"] .featured-book-pages {
     grid-template-rows: auto auto;

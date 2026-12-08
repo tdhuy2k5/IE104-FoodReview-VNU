@@ -183,11 +183,9 @@ export function MainLayout() {
         <div className="container footer-top">
           <Brand footer />
           <nav aria-label="Thông tin website">
-            <Link to="/thong-tin">Về chúng tôi</Link>
-            <Link to="/thong-tin#bao-mat">Bảo mật</Link>
-            <Link to="/thong-tin#dieu-khoan">Điều khoản</Link>
+            <Link to="/thong-tin">Thông tin &amp; chính sách</Link>
             <Link to="/lien-he">Liên hệ</Link>
-            <a href="/images/restaurant-illustrations/credits.html">Nguồn ảnh</a>
+            <Link to="/nguon-anh">Nguồn ảnh</Link>
           </nav>
         </div>
         <div className="container footer-bottom">

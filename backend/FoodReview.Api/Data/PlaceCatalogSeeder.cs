@@ -11,7 +11,6 @@ internal static class PlaceCatalogSeeder
         string Name, decimal? Price, string? Note, string? PriceSourceUrl = null, decimal? PreviousPrice = null,
         string? MenuSourceUrl = null, decimal? PriceMax = null, bool IsAddOn = false, string? PreviousNote = null);
     private sealed record RetiredMenuEntry(string Name, decimal Price, string? PriceSourceUrl = null);
-    private sealed record SampleReview(int Rating, string Content, string? ImageUrl = null, string? ImageAlt = null);
 
     private sealed record CatalogPlace(
         string Slug, string Name, string Description, string Address, string AreaName,
@@ -19,7 +18,7 @@ internal static class PlaceCatalogSeeder
         double? Latitude, double? Longitude, string? CoverImageUrl, bool IsDemo,
         string? SourceUrl, List<MenuEntry> MenuItems, string? PhotoSourceUrl = null,
         string? PreviousCoverImageUrl = null, string? PreviousAddress = null, string? PreviousSourceUrl = null,
-        SampleReview? SampleReview = null, string? PriceRangeSourceUrl = null, string? PriceRangeNote = null,
+        string? PriceRangeSourceUrl = null, string? PriceRangeNote = null,
         decimal? PreviousPriceMin = null, decimal? PreviousPriceMax = null, string? PreviousCategorySlug = null,
         List<RetiredMenuEntry>? RetiredMenuItems = null, bool PriceRangeFromMenu = false,
         string? AlternatePreviousCoverImageUrl = null, string? GoogleMapsUrl = null, string? PreviousPhotoSourceUrl = null);
@@ -31,13 +30,7 @@ internal static class PlaceCatalogSeeder
             ?? throw new InvalidDataException("Không đọc được danh sách quán trong catalog.json.");
 
         using var transaction = conn.BeginTransaction();
-        var sampleSlugs = places.Where(place => place.IsDemo && place.SampleReview != null)
-            .Select(place => place.Slug).ToArray();
-        await conn.ExecuteAsync(@"
-            UPDATE Places
-            SET Status = @Hidden, UpdatedAt = CURRENT_TIMESTAMP
-            WHERE Status <> @Hidden AND IsDemo AND NOT (Slug = ANY(@SampleSlugs));",
-            new { Hidden = (int)PlaceStatus.Hidden, SampleSlugs = sampleSlugs }, transaction);
+        await RetireSamplePlacesAsync(conn, transaction);
 
         foreach (var place in places)
         {
@@ -58,17 +51,6 @@ internal static class PlaceCatalogSeeder
 
             if (!id.HasValue)
             {
-                if (place.IsDemo && place.SampleReview is { } sample)
-                {
-                    var restoredId = await conn.QuerySingleOrDefaultAsync<int?>("""
-                        UPDATE Places
-                        SET IsDemo = TRUE, Status = 1, UpdatedAt = CURRENT_TIMESTAMP
-                        WHERE Slug = @Slug AND NOT IsDemo AND SourceUrl IS NULL
-                        RETURNING Id;
-                        """, place, transaction);
-                    if (restoredId.HasValue)
-                        await InsertSampleReviewAsync(conn, transaction, restoredId.Value, sample);
-                }
                 await RefreshExistingPlaceAsync(conn, transaction, place);
                 await RefreshSourcedMenuAsync(conn, transaction, place);
                 foreach (var retired in place.RetiredMenuItems ?? [])
@@ -96,8 +78,6 @@ internal static class PlaceCatalogSeeder
                     transaction);
             }
 
-            if (place.IsDemo && place.SampleReview is { } sampleReview)
-                await InsertSampleReviewAsync(conn, transaction, id.Value, sampleReview);
         }
         transaction.Commit();
     }
@@ -146,27 +126,25 @@ internal static class PlaceCatalogSeeder
         }
     }
 
-    private static async Task InsertSampleReviewAsync(IDbConnection conn, IDbTransaction transaction, int placeId, SampleReview review)
+    private static Task RetireSamplePlacesAsync(IDbConnection conn, IDbTransaction transaction)
     {
-        await conn.ExecuteAsync("""
-            INSERT INTO Users (Email, PasswordHash, DisplayName, Status)
-            VALUES ('foodreview-samples@example.invalid', '*', 'Minh Hoàng (UIT K19)', 1)
-            ON CONFLICT (Email) DO NOTHING;
+        // Older installations seeded these same reviews using a regular user ID.
+        return conn.ExecuteAsync("""
+            DELETE FROM Reviews r
+            USING Places p, (VALUES
+                ('com-tam-cay-bang', 5, 'Quán ruột của mình suốt 3 năm ở KTX B! Miếng sườn to ướp rất vừa miệng, cơm thêm thoải mái không phụ thu.'),
+                ('bun-bo-hue-o-oanh', 4, 'Nước dùng rất thơm, nêm nếm đậm đà. Ăn xong no căng bụng giá chỉ 35k quá hợp túi tiền sinh viên.')
+            ) AS sample(Slug, Rating, Content)
+            WHERE r.PlaceId = p.Id AND p.Slug = sample.Slug
+              AND (p.IsDemo OR p.SourceUrl IS NULL)
+              AND r.Rating = sample.Rating AND r.Content = sample.Content;
 
-            WITH sample AS (
-                INSERT INTO Reviews (PlaceId, UserId, Rating, Content, Status)
-                SELECT @PlaceId, u.Id, @Rating, @Content, 1
-                FROM Users u
-                WHERE u.Email = 'foodreview-samples@example.invalid'
-                  AND NOT EXISTS (
-                      SELECT 1 FROM Reviews r
-                      WHERE r.PlaceId = @PlaceId AND r.Rating = @Rating AND r.Content = @Content
-                  )
-                RETURNING Id
-            )
-            INSERT INTO ReviewImages (ReviewId, ImageUrl, AltText)
-            SELECT Id, @ImageUrl, @ImageAlt FROM sample WHERE @ImageUrl IS NOT NULL;
-            """, new { PlaceId = placeId, review.Rating, review.Content, review.ImageUrl, review.ImageAlt }, transaction);
+            UPDATE Places
+            SET Status = @Hidden, UpdatedAt = CURRENT_TIMESTAMP
+            WHERE Status <> @Hidden AND (
+                IsDemo OR (SourceUrl IS NULL AND Slug IN ('com-tam-cay-bang', 'bun-bo-hue-o-oanh'))
+            );
+            """, new { Hidden = (int)PlaceStatus.Hidden }, transaction);
     }
 
     private static Task RefreshExistingPlaceAsync(IDbConnection conn, IDbTransaction transaction, CatalogPlace place)

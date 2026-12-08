@@ -24,6 +24,7 @@ const Contact = lazy(() =>
 const Info = lazy(() =>
   import("../pages/InfoPage").then((m) => ({ default: m.InfoPage })),
 );
+const PhotoCredits = lazy(() => import("../pages/PhotoCreditsPage"));
 const Admin = lazy(() =>
   import("../pages/AdminPage").then((m) => ({ default: m.AdminPage })),
 );
@@ -59,6 +60,7 @@ export function App() {
             element={<Account tab="reports" />}
           />
           <Route path="/thong-tin" element={<Info />} />
+          <Route path="/nguon-anh" element={<PhotoCredits />} />
           <Route path="/quan-tri" element={<Admin />} />
           <Route
             path="*"

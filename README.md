@@ -65,7 +65,7 @@ Tại thư mục gốc, chạy `docker compose ps`, rồi kiểm tra số quán 
 (Invoke-RestMethod 'http://127.0.0.1:5057/api/places').data.totalCount
 ```
 
-Danh mục cài đặt mới có 52 thẻ, gồm 50 hồ sơ có nguồn địa điểm và 2 quán mẫu. Khi API hiện dữ liệu cũ, dùng `docker compose up -d --build api` trong đúng bản clone. API đọc `catalog.json` đã đóng gói trong image và tự nhập những quán còn thiếu theo slug. Giữ volume PostgreSQL để giữ quán, tài khoản, lời nhắn và đánh giá đã lưu.
+Danh mục cài đặt mới có 50 hồ sơ quán có nguồn địa điểm. Khi API hiện dữ liệu cũ, dùng `docker compose up -d --build api` trong đúng bản clone. API đọc `catalog.json` đã đóng gói trong image và tự nhập những quán còn thiếu theo slug. Giữ volume PostgreSQL để giữ quán, tài khoản, lời nhắn và đánh giá đã lưu.
 
 Khi API khởi động với Gemini key, backend tự đồng bộ embedding cho quán và đánh giá có trong database. Nếu chưa có key, API vẫn chạy với tìm kiếm từ khóa dự phòng; link Google Maps không cần Gemini key. Không đặt Gemini key trong `frontend/.env.local` hoặc bất kỳ biến `VITE_*` nào.
 
@@ -81,7 +81,7 @@ Trang chi tiết luôn nhúng OpenStreetMap khi hồ sơ có tọa độ, không
 
 Trang Cộng đồng lấy các đánh giá công khai từ `GET /api/reviews/community`. Trang Liên hệ lưu góp ý vào PostgreSQL. Khi quản trị viên đăng nhập, hộp thư góp ý xuất hiện ngay trên trang Liên hệ.
 
-Backend tự nạp [danh mục quán](backend/FoodReview.Api/Data/catalog.json) khi khởi động. Danh mục gồm 50 hồ sơ quán có nguồn công khai và hai hồ sơ minh họa được gắn nhãn **Quán mẫu**. Quá trình nạp đối chiếu slug và ẩn các hồ sơ hư cấu cũ nằm ngoài danh mục mẫu.
+Backend tự nạp [danh mục quán](backend/FoodReview.Api/Data/catalog.json) khi khởi động. Quá trình nạp đối chiếu slug, ẩn các hồ sơ quán mẫu cũ khỏi danh sách công khai và xóa hai đánh giá mẫu đã được nạp từ trước.
 
 Mỗi quán có thẻ chi tiết và thực đơn tham khảo. Quán có nguồn công khai hiển thị liên kết để đối chiếu giá, giờ và địa chỉ.
 

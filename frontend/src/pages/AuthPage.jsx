@@ -22,13 +22,13 @@ export function AuthPage({ register = false }) {
         <h1>
           {register ? (
             <>
-              Bữa ngon mới,
+              {"Bữa ngon mới, "}
               <br />
               bạn bè mới.
             </>
           ) : (
             <>
-              Quán ruột
+              {"Quán ruột "}
               <br />
               đang đợi bạn.
             </>

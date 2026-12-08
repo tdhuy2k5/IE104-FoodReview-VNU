@@ -674,6 +674,7 @@ textarea {
 }
 .restaurant-card {
   min-width: 0;
+  cursor: pointer;
   background: white;
   border: 1px solid #e5e7dc;
   border-radius: 17px;

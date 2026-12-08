@@ -14,9 +14,9 @@ const bookFoldDurationMs = 1120;
 
 const bookCoverLabel = (
   <>
-    <span className="featured-book-toggle-icon"><Icon name="fork" size={24} /></span>
-    <span>Mở sổ tay</span>
-    <Icon name="arrow" size={19} />
+    <img className="featured-book-cover-art" src="/images/participation/so-tay-chibi-tach-nen.png"
+      alt="" width="1208" height="1302" />
+    <span className="sr-only">Mở sổ tay</span>
   </>
 );
 

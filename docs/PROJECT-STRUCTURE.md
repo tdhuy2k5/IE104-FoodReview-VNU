@@ -174,10 +174,8 @@ IE104-FoodReview-VNU/
 │   │   │   │   └── contactTopics.js  # Nhãn chủ đề góp ý dùng chung
 │   │   │   ├── places/  # Danh sách, thẻ quán, bộ lọc và hình đầu trang
 │   │   │   │   ├── FilterPanel.jsx  # Các điều khiển lọc danh sách quán
-│   │   │   │   ├── FoodStory.css  # Kiểu hiển thị và hoạt ảnh bát mì
-│   │   │   │   ├── FoodStory.jsx  # Minh họa bát mì và lời thoại
-│   │   │   │   ├── FoodStoryBubble.css  # Kiểu của lời thoại quanh tô bún
-│   │   │   │   ├── FoodStoryBubble.jsx  # Lời thoại và ảnh đại diện Mít, Bắp
+│   │   │   │   ├── FoodStory.css  # Bố cục và chuyển động của cuốn sách
+│   │   │   │   ├── FoodStory.jsx  # Minh họa tô phở trên cuốn sách
 │   │   │   │   ├── Hero.jsx  # Khu vực đầu trang chủ
 │   │   │   │   ├── placesApi.js  # Hàm gọi REST API của nhóm
 │   │   │   │   ├── placeSources.js  # Xử lý đường dẫn nguồn và Google Maps

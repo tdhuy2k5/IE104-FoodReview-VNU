@@ -1357,45 +1357,36 @@ test("card hover keeps text flat and reveals text-link decoration only on intera
   });
   expect(centers).toBeLessThan(1);
 });
-test("home illustration stays in place and any animation plays only once", async ({ page, browser }) => {
+test("home illustration shows the paper-book animation and respects reduced motion", async ({ page, browser }) => {
   await fixtures(page);
   await page.goto("/");
   const story = page.locator(".food-story");
-  const plate = story.locator(".food-story-plate");
-  const bowl = story.locator(".food-story-dish");
-  const chat = story.locator(".food-story-bubble");
-  await expect(story).toBeVisible();
-  const box = (await story.boundingBox());
-  const inlineOffset = (element) =>
-    element.evaluate(el => parseFloat(getComputedStyle(el).translate) || 0);
-
-  await page.mouse.move(box.x + box.width * 0.82, box.y + box.height / 2);
-  await expect(story).not.toHaveAttribute("data-tilting", "true");
-  expect(await inlineOffset(plate)).toBe(0);
-  expect(await inlineOffset(bowl)).toBe(0);
-  await expect(chat).toHaveCount(2);
-  const outsideBowl = (scene) => scene.locator(".food-story-bubble").evaluateAll((bubbles) => {
-    const bowl = bubbles[0].parentElement.querySelector(".food-story-dish").getBoundingClientRect();
-    const [first, second] = bubbles.map((bubble) => bubble.getBoundingClientRect());
-    return first.bottom < bowl.top && second.top > bowl.bottom;
-  });
-  expect(await outsideBowl(story)).toBe(true);
+  const picture = story.locator(".book-story-picture");
+  const image = story.getByRole("img", { name: "Tô phở giấy nhún nhẹ trên cuốn sổ tay món ngon" });
+  await expect(image).toBeVisible();
+  await expect.poll(() => image.evaluate((node) => node.currentSrc)).toMatch(/pho-nhay-goc\.gif$/);
+  await image.evaluate((node) => node.decode());
   await expect(story.getByRole("button")).toHaveCount(0);
-  await expect(story.locator(".food-story-dish img")).toHaveCSS("animation-iteration-count", "1");
+  await expect(story.locator(".story-redraw-trail")).toHaveCount(1);
+  await expect(story.locator("[marker-end]")).toHaveCount(0);
+  await expect(picture).toHaveCSS("animation-name", "book-story-tilt");
+  const box = await image.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(story).not.toHaveAttribute("data-tilting", "true");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect.poll(() => inlineOffset(bowl)).toBe(0);
-  await expect(story.locator(".food-story-dish img")).toHaveCSS("animation-name", "none");
+  await expect(picture).toHaveCSS("animation-name", "none");
+  await expect.poll(() => image.evaluate((node) => node.currentSrc)).toMatch(/pho-nhay-tinh\.png$/);
+  await image.evaluate((node) => node.decode());
 
   const mobile = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 850 } });
   try {
     const mobilePage = await mobile.newPage();
+    await fixtures(mobilePage);
     await mobilePage.goto(page.url());
-    const mobileStory = mobilePage.locator(".food-story");
-    expect(await outsideBowl(mobileStory)).toBe(true);
-    await expect(mobileStory.locator(".food-story-dish img")).toHaveCSS("animation-name", "none");
-    await expect(mobileStory.locator(".food-story-steam path").first()).toHaveCSS("animation-name", "food-story-steam-rise");
-    await mobileStory.locator(".food-story-dish").tap();
-    await expect(mobileStory).not.toHaveAttribute("data-tilting", "true");
+    const mobileImage = mobilePage.getByRole("img", { name: "Tô phở giấy nhún nhẹ trên cuốn sổ tay món ngon" });
+    await expect(mobileImage).toBeVisible();
+    await expect.poll(() => mobileImage.evaluate((node) => node.currentSrc)).toMatch(/pho-nhay-goc\.gif$/);
+    expect(await mobilePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {
     await mobile.close();
   }

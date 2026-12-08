@@ -1,4 +1,4 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../account/AuthContext";
 import { useFavorites } from "../account/FavoritesContext";
 import { Icon } from "../../shared/ui/Icon";
@@ -49,18 +49,29 @@ export function RestaurantCard({
   priority = false,
 }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const tilt = useTilt(2);
   const url = `/quan/${encodeURIComponent(place.slug)}`;
+  const state = { from: location.pathname + location.search };
   const reviewCount = place.reviewCount ?? 0;
+
+  function openDetails(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.target.closest("a, button") || window.getSelection()?.toString()) return;
+    navigate(url, { state });
+  }
+
   return (
     <article
       className="restaurant-card"
+      onClick={openDetails}
       {...tilt}
     >
       <Link
         className="card-image-link"
         to={url}
-        state={{ from: location.pathname + location.search }}
+        state={state}
         tabIndex={-1}
         aria-hidden="true"
       >
@@ -82,7 +93,7 @@ export function RestaurantCard({
           </span>
         </div>
         <h3>
-          <Link to={url} state={{ from: location.pathname + location.search }}>
+          <Link to={url} state={state}>
             {place.name}
           </Link>
         </h3>
